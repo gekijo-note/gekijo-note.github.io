@@ -56,6 +56,7 @@ async function processEntries(list,onlyDates){
   for(const e of list){
     const html=await get(BLOG+'/entry-'+e.id+'.html');if(!html)continue;
     const text=entryBody(html);const pd=entryDate(html)||new Date().toISOString().slice(0,10);
+    if(idsArg.length)console.log('===== '+e.id+' '+pd+'\n'+text.replace(/\n{3,}/g,'\n\n').slice(0,6000)+'\n=====');
     if(isChangeTitle(e.title)&&!/公演スケジュール/.test(e.title))pending.push({e,text,pd});
     else{
       let ps=parseSchedule(text,pd.slice(0,7)).filter(p=>p.date>=START&&!/変更|中止|延期/.test(p.show));
