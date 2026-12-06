@@ -74,6 +74,8 @@ async function processEntries(list,onlyDates){
 function cleanup(){let n=0;const WD=/^[月火水木金土日](・?祝)?\)/;
   for(const [id,p] of Object.entries(db.perfs)){
     if(/変更|中止|延期/.test(p.show)){delete db.perfs[id];n++;continue}
+    if(/_--$/.test(id)&&(!p.show||p.show==='公演')){delete db.perfs[id];n++;continue}
+    if(!p.show){p.show='特別公演';n++}
     if(WD.test(p.show)){p.show=p.show.replace(WD,'');n++}
     if(p.notes&&p.notes.some(x=>WD.test(x))){p.notes=p.notes.map(x=>x.replace(WD,'')).filter(Boolean);n++}
     const inn=new Set((p.changed||[]).flatMap(c=>c.inn||[]));
@@ -108,6 +110,7 @@ if(backfill){
   const t=rss.filter(e=>+e.id>=STOP_ID&&!st.seen[e.id]&&isTarget(e)).sort(byId);
   console.log('新着の対象記事: '+t.length+'件');await processEntries(t);
 }
+if(!recheck)cleanup();
 console.log(report.join('\n'));if(log.length)console.log('--- 通信ログ ---\n'+log.join('\n'));
 console.log('追加・更新 '+added+'件 / 変更反映 '+changed+'件 / 合計 '+Object.keys(db.perfs).length+'公演');
 if(added||changed||!fs.existsSync(SCHED)){db.updated=new Date().toISOString();db.perfs=Object.fromEntries(Object.entries(db.perfs).sort());fs.mkdirSync('data',{recursive:true});fs.writeFileSync(SCHED,JSON.stringify(db))}
