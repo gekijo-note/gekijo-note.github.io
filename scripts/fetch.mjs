@@ -56,12 +56,21 @@ async function processEntries(list,onlyDates){
   for(const e of list){
     const html=await get(BLOG+'/entry-'+e.id+'.html');if(!html)continue;
     const text=entryBody(html);const pd=entryDate(html)||new Date().toISOString().slice(0,10);
-    if(idsArg.length)console.log('===== '+e.id+' '+pd+'\n'+text.replace(/\n{3,}/g,'\n\n').slice(0,6000)+'\n=====');
+    if(args.includes('--dump'))console.log('===== '+e.id+' '+pd+'\n'+text.replace(/\n{3,}/g,'\n\n').slice(0,6000)+'\n=====');
     if(isChangeTitle(e.title)&&!/公演スケジュール/.test(e.title))pending.push({e,text,pd});
     else{
       let ps=parseSchedule(text,pd.slice(0,7)).filter(p=>p.date>=START&&!/変更|中止|延期/.test(p.show));
       if(onlyDates)ps=ps.filter(p=>onlyDates.has(p.date));
-      ps.forEach(p=>upsert(p,e.id));
+      // 同じ日の公演は、新しい記事の時刻を正とする（開演時間の変更で古い時刻の公演が残らないように）
+      const byDate={};ps.forEach(p=>(byDate[p.date]=byDate[p.date]||[]).push(p));
+      for(const [d,np] of Object.entries(byDate)){
+        const nt=new Set(np.map(p=>p.time));const old=Object.values(db.perfs).filter(p=>p.date===d&&!nt.has(p.time)&&p.time&&np.every(x=>x.time));
+        if(old.some(p=>+p.src>+e.id)){np.length=0;continue}   // もっと新しい記事の情報がある
+        old.sort((a,b)=>a.time.localeCompare(b.time));np.sort((a,b)=>a.time.localeCompare(b.time));
+        old.forEach((o,i)=>{const n=old.length===np.length?np[i]:null;if(n&&!n.members.length&&o.members.length){n.members=o.members}if(n&&o.changed)n.changed=o.changed;delete db.perfs[o.id];changed++;report.push('時刻変更 '+o.id+(n?' → '+n.time:' 削除'))});
+        np.forEach(p=>{const cur=db.perfs[p.id];if(cur&&!p.members.length&&cur.members.length)return;db.perfs[p.id]={...p,src:e.id,...((p.changed||cur&&cur.changed)?{changed:p.changed||cur.changed}:{})};added++;p._done=1});
+      }
+      ps.filter(p=>!p._done&&byDate[p.date].includes(p)).forEach(p=>upsert(p,e.id));
       report.push((ps.length?ps.length+'公演 ':'該当なし ')+e.id+' '+e.title);
     }
     st.seen[e.id]=1;await sleep(1000);
@@ -79,6 +88,8 @@ function cleanup(){let n=0;const WD=/^[月火水木金土日](・?祝)?\)/;
     if(!p.show){p.show='特別公演';n++}
     if(WD.test(p.show)){p.show=p.show.replace(WD,'');n++}
     if(p.notes&&p.notes.some(x=>WD.test(x))){p.notes=p.notes.map(x=>x.replace(WD,'')).filter(Boolean);n++}
+    const ct=[...new Set((p.tags||[]).flatMap(t=>t.split(/(?<=生誕祭)/)).map(t=>t.replace(/^[^)]*\)/,'').replace(/^\d{1,2}:\d{2}公演[;:→⇒]?/,'').trim()).filter(Boolean))];
+    if(JSON.stringify(ct)!==JSON.stringify(p.tags||[])){p.tags=ct;n++}
     const inn=new Set((p.changed||[]).flatMap(c=>c.inn||[]));
     if(inn.size&&p.members.length&&p.members.every(m=>inn.has(m))){p.members=[];n++}   // 元のメンバーが不明なまま代役だけ入っている
   }
@@ -93,6 +104,15 @@ if(backfill){
 }else if(idsArg.length){
   // 指定した記事だけ読み直す
   const t=idsArg.map(id=>({id,title:st.index[id]||''}));console.log('指定記事: '+t.length+'件');await processEntries(t.sort(byId));
+}else if(args.includes('--retag')){
+  // 同じ日に複数回ある公演の注記・生誕祭と、時刻の重複を直すため、その出典記事だけ読み直す
+  const by={};Object.values(db.perfs).forEach(p=>(by[p.date]=by[p.date]||[]).push(p));
+  const src=new Set();for(const ps of Object.values(by))if(ps.length>1&&(ps.some(p=>(p.tags||[]).length||(p.notes||[]).length)||new Set(ps.map(p=>p.src)).size>1))ps.forEach(p=>p.src&&src.add(String(p.src)));
+  const t=[...src].map(id=>({id,title:st.index[id]||''})).sort(byId);
+  // まず該当日の注記をいったん消す（読み直しで付け直す）
+  const ds=new Set(Object.entries(by).filter(([d,ps])=>ps.some(p=>src.has(String(p.src)))).map(([d])=>d));
+  Object.values(db.perfs).forEach(p=>{if(ds.has(p.date)){p.tags=[];p.notes=[]}});
+  console.log('読み直す記事: '+t.length+'件');await processEntries(t);
 }else if(recheck){
   // 怪しい公演だけ、その日付がタイトルにある記事を探して読み直す
   if(Object.keys(st.index).length<300){const all=await fromList();all.forEach(e=>{if(+e.id>=STOP_ID)st.index[e.id]=e.title})}

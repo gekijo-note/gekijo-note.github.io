@@ -340,6 +340,7 @@ let CANON=null;const canon=x=>{if(!CANON){CANON={};ROSTER.forEach(g=>g[1].forEac
 function guessYear(m){const n=new Date();let y=n.getFullYear();const c=n.getMonth()+1;if(m<c-6)y++;else if(m>c+6)y--;return y}
 const nk=x=>String(x||'').normalize('NFKC').replace(/\s/g,'').toUpperCase();
 function presetOf(name){const n=nk(name);for(const k in PRESETS)if(n.includes(nk(PRESETS[k].match)))return k;return null}
+const cleanTags=a=>[...new Set(a.flatMap(t=>String(t).split(/(?<=生誕祭)/)).map(t=>t.replace(/^[^)）]*[)）]/,'').trim()).filter(Boolean))];
 const normShowName=n=>{n=String(n||'').trim();const i=n.indexOf('「');return i>0?n.slice(i):n};
 function findShow(name){
   const L=shows();const pk=presetOf(name);if(pk)return pk;
@@ -516,7 +517,6 @@ function renderSched(){
     return '<article class="card perf'+(p.date<t?' past':'')+'"><div class="d">'+dl.md+'<small>('+dl.wd+') '+esc(p.time||'')+'</small></div><div>'
     +'<h3>'+esc(sh?sh.name:p.show)+'</h3>'
     +(p.tags.length?'<div>'+p.tags.map(x=>'<span class="chip tag">'+esc(x)+'</span>').join('')+'</div>':'')
-    +(p.notes.length?'<div class="mut">'+p.notes.map(esc).join('<br>')+'</div>':'')
     +'<div style="margin:6px 0">'+(p.members.length?p.members.map(m=>'<span class="chip'+(fav.has(m)?' fav':'')+'">'+esc(m)+'</span>').join(''):'<span class="mut">出演メンバーはブログに載っていません</span>')+'</div>'
     +((p.changes||[]).length?'<div class="mut" style="font-size:13px">'+p.changes.map(c=>'変更：'+(c.out.length?esc(c.out.join('・'))+' 休演':'')+(c.inn.length?' → '+esc(c.inn.join('・'))+' 出演':'')).join('<br>')+'</div>':'')
     +myApps.map(a=>'<div class="row" style="margin-bottom:6px"><span class="mut" style="min-width:6em">'+esc(a.frame||'枠未選択')+'</span>'+seg(a.id,a.status)+(a.ticket?'<span class="mut">チケット '+esc(a.ticket)+'</span>':'')+'</div>').join('')
@@ -862,7 +862,7 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
     ms.forEach(saveMonth);if(sc)saveShows();
   }
   findShow.added=false;const by={};
-  for(const p of Object.values(j.perfs||{})){(by[p.date]=by[p.date]||[]).push({id:p.id,date:p.date,time:p.time,show:p.show,showKey:findShow(p.show),members:(p.members||[]).map(m=>fixName(norm(m))),notes:p.notes||[],tags:(p.tags||[]).concat(p.changed&&p.changed.length?['メンバー変更あり']:[]),changes:(p.changed||[]).map(c=>({out:(c.out||[]).map(m=>fixName(norm(m))),inn:(c.inn||[]).map(m=>fixName(norm(m)))}))})}
+  for(const p of Object.values(j.perfs||{})){(by[p.date]=by[p.date]||[]).push({id:p.id,date:p.date,time:p.time,show:p.show,showKey:findShow(p.show),members:(p.members||[]).map(m=>fixName(norm(m))),notes:p.notes||[],tags:cleanTags(p.tags||[]).concat(p.changed&&p.changed.length?['メンバー変更あり']:[]),changes:(p.changed||[]).map(c=>({out:(c.out||[]).map(m=>fixName(norm(m))),inn:(c.inn||[]).map(m=>fixName(norm(m)))}))})}
   const months=new Set();for(const d in by){by[d].sort((a,b)=>a.time.localeCompare(b.time));if(JSON.stringify(S.sched[d]||[])!==JSON.stringify(by[d])){S.sched[d]=by[d];months.add(d.slice(0,7))}}
   months.forEach(saveMonth);if(findShow.added)saveShows();
   // 記録・応募を正しい公演に付け直す（ID→日付と時刻→その日の唯一の公演の順で探す）

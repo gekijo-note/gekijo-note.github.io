@@ -12,6 +12,7 @@ on:
           - 新着だけ
           - 要確認の公演だけ読み直す
           - 指定した記事だけ読み直す
+          - 注記と時刻を直す
           - 全部取り込み直す（時間がかかる）
       ids:
         description: '記事番号（指定した記事だけ読み直すとき。カンマ区切り）'
@@ -39,6 +40,7 @@ jobs:
           case "$MODE" in
             要確認*) node scripts/fetch.mjs --recheck ;;
             指定*) node scripts/fetch.mjs "--ids=$IDS" ;;
+            注記*) node scripts/fetch.mjs --retag ;;
             全部*) node scripts/fetch.mjs --backfill ;;
             *) node scripts/fetch.mjs ;;
           esac

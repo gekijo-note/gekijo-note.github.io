@@ -5,7 +5,7 @@ export function prepText(text){
 }
 const DRE=/^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日|^(\d{1,2})\/(\d{1,2})\(/;
 const TAGS=['初日','千秋楽','卒業','女性限定','周年','特別','お披露目','昇格','復帰'];
-export function tagsOf(t){const out=[];const b=t.match(/[^\s・、;:「」]{1,14}生誕祭/g);if(b)out.push(...b);TAGS.forEach(k=>{if(t.includes(k)&&!out.some(o=>o.includes(k)))out.push(k)});return out}
+export function tagsOf(t){const out=[];const b=t.match(/[^\s・、;:「」()→⇒<>]{1,14}?生誕祭/g);if(b)out.push(...b);TAGS.forEach(k=>{if(t.includes(k)&&!out.some(o=>o.includes(k)))out.push(k)});return out}
 export function splitNames(s){return s.replace(/(AKB48)?全(メンバー|\d+名)/g,'全メンバー').split(/[・,、/]+/).map(x=>x.replace(/[(].*?[)]/g,'').replace(/^.*[⇒→]/,'').replace(/^[^(]*\(/,'').replace(/[+＋].*$/,'').replace(/[()■▼▲●◆]/g,'').replace(/\s/g,'')).filter(x=>x&&x.length>=2&&x.length<=10&&(x==='全メンバー'||!/^※|\d|メンバー|全員|名$|ブログ|記事|一覧|^研究生$|期生$/.test(x)))}
 function yearFor(mo,hint){const [hy,hm]=hint.split('-').map(Number);let y=hy;if(mo<hm-6)y++;else if(mo>hm+6)y--;return y}
 // hint: 'YYYY-MM' 記事の投稿年月
@@ -19,7 +19,7 @@ export function parseSchedule(text,hint){
     const headL=[],mem={};let mk=null,buf='',inHead=true;
     const flush=()=>{if(mk!=null&&buf)(mem[mk]=mem[mk]||[]).push(...splitNames(buf));buf=''};
     for(const l of b.lines){
-      if(/出演メンバー/.test(l)){flush();inHead=false;const t=l.match(/(\d{1,2}:\d{2})/),n=l.match(/(\d)回目/);mk=t?t[1]:n?'#'+n[1]:'all';buf=l.replace(/^.*出演メンバー[^】]*】?[:]?/,'');continue}
+      if(/出演(OG)?メンバー/.test(l)&&!/変更/.test(l)){flush();inHead=false;const t=l.match(/(\d{1,2}:\d{2})/),n=l.match(/(\d)回目/);mk=t?t[1]:n?'#'+n[1]:'all';buf=l.replace(/^.*出演(OG)?メンバー[^】]*】?[:]?/,'');continue}
       if(inHead){headL.push(l);continue}
       if(mk==null)continue;
       if(!l&&!buf)continue;
@@ -34,12 +34,20 @@ export function parseSchedule(text,hint){
     head=head.replace(/(?<=「[^」]*) (?=[^」]*」)/g,'');
     const showM=head.match(/[^\s「]*「[^」]+」[^\s\d<]*/);
     const show=showM?showM[0].replace(/公演.*$/,'公演').replace(/^[^「]*/,''):(head.split(/\d{1,2}:\d{2}/)[0].replace(/<\d回目>/g,'').trim()||'公演');
-    const tNotes={};head=head.replace(/(\d{1,2}:\d{2})公演[;:]\s*(.+?)(?=\d{1,2}:\d{2}公演|$)/g,(_,t,n)=>{tNotes[t]=n.trim();return ''});
-    const gen=head.replace(show,'').replace(/(\d{1,2}:\d{2})\s*開\s*演/g,'').replace(/<\d回目>/g,'').replace(/[\/]/g,' ').replace(/\s+/g,' ').trim();
+    // 注記は行ごとに見て、どの回の公演のものかを決める（例「<2回目>17:30開演 ○○生誕祭」「17:30公演;女性限定公演」）
+    const per={},gen=[];const add=(t,x)=>{x=x.replace(/^[\s:;→⇒\/、・]+|[\s\/、・]+$/g,'');if(!x)return;if(t)(per[t]=per[t]||[]).push(x);else gen.push(x)};
+    const showKey=show.replace(/\s/g,'');
+    headL.forEach((l0,li)=>{let l=l0;if(li===0)l=l.replace(DRE,'').replace(/^\s*\(?[^)(]{0,3}\)/,'');
+      l=l.replace(/\s/g,'').split(showKey).join('').replace(/<\d回目>/g,'').replace(/^[(]|[)]$/g,'');if(!l)return;
+      const pm=l.match(/^(\d{1,2}:\d{2})公演[;:→⇒](.+)$/);if(pm){add(pm[1],pm[2]);return}
+      const ts=[...l.matchAll(/(\d{1,2}:\d{2})開演/g)];
+      if(ts.length===1){add(ts[0][1],l.slice(0,ts[0].index));add(ts[0][1],l.slice(ts[0].index+ts[0][0].length));return}
+      add('',l.replace(/(\d{1,2}:\d{2})開演/g,'').replace(/[\/]/g,' '));
+    });
     if(!times.length&&!Object.values(mem).some(a=>a.length))continue;
     if(!times.length)times.push('');
     times.forEach((t,i)=>{
-      const notes=[gen,tNotes[t]&&(t+'公演:'+tNotes[t])].filter(Boolean);
+      const notes=[...gen,...(per[t]||[])];
       const members=[...new Set(mem[t]||mem['#'+(i+1)]||mem.all||Object.values(mem)[0]||[])];
       out.push({id:date+'_'+(t||'--'),date,time:t,show,members,notes,tags:tagsOf(show+' '+notes.join(' '))});
     });
