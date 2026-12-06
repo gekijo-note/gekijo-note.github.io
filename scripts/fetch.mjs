@@ -2,7 +2,7 @@
 // 使い方: node scripts/fetch.mjs            … 新着記事（RSS）だけ確認
 //        node scripts/fetch.mjs --backfill … 記事一覧をさかのぼって過去分も取り込む
 import fs from 'node:fs';
-import {parseSchedule,parseChange,isScheduleTitle,isChangeTitle} from './parse.mjs';
+import {parseSchedule,parseChange,isScheduleTitle,isChangeTitle,prepText,splitNames} from './parse.mjs';
 const BLOG='https://ameblo.jp/akihabara48';
 const START='2024-12-08';          // ここより前の公演は取り込まない
 const STOP_ID=12876000000;         // 記事一覧をさかのぼるのはこのIDまで（2024年11月下旬）
@@ -38,7 +38,6 @@ let dbg=0,dbg2=0;let added=0,changed=0;const report=[];const pending=[];
 for(const e of targets){
   const html=await get(BLOG+'/entry-'+e.id+'.html');if(!html)continue;
   const text=entryBody(html);const pd=entryDate(html)||new Date().toISOString().slice(0,10);
-  if(dbg++<3||/本日の劇場公演/.test(e.title)&&dbg2++<2)console.log('=== '+e.id+' '+pd+' '+e.title+'\n'+JSON.stringify(text.slice(0,900)));
   if(isChangeTitle(e.title)&&!/公演スケジュール/.test(e.title))pending.push({e,text,pd});
   else{
     const ps=parseSchedule(text,pd.slice(0,7)).filter(p=>p.date>=START);
@@ -52,7 +51,8 @@ for(const {e,text,pd} of pending){
   const c=parseChange(text,e.title,pd,known);
   if(!c){report.push('読めず(変更) '+e.id+' '+e.title);continue}
   const ps=Object.values(db.perfs).filter(p=>p.date===c.date&&(!c.times.length||c.times.includes(p.time)));
-  ps.forEach(p=>{p.members=[...new Set(p.members.filter(m=>!c.out.includes(m)).concat(c.inn))];p.changed=(p.changed||[]).filter(x=>x.src!==e.id).concat([{out:c.out,inn:c.inn,src:e.id}]);changed++});
+  const fm=prepText(text).join('\n').match(/出演メンバー】\s*\n+([^\n]+)/);const full=fm?splitNames(fm[1]):[];
+  ps.forEach(p=>{p.members=full.length>=3?full:[...new Set(p.members.filter(m=>!c.out.includes(m)).concat(c.inn))];p.changed=(p.changed||[]).filter(x=>x.src!==e.id).concat([{out:c.out,inn:c.inn,src:e.id}]);changed++});
   report.push('変更 '+c.date+' 休演:'+c.out.join('・')+' 出演:'+c.inn.join('・')+(ps.length?'':'（該当公演なし）'));
 }
 console.log(report.join('\n'));if(log.length)console.log('--- 通信ログ ---\n'+log.join('\n'));

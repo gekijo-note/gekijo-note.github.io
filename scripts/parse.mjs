@@ -6,12 +6,12 @@ export function prepText(text){
 const DRE=/^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日|^(\d{1,2})\/(\d{1,2})\(/;
 const TAGS=['初日','千秋楽','卒業','女性限定','周年','特別','お披露目','昇格','復帰'];
 export function tagsOf(t){const out=[];const b=t.match(/[^\s・、;:「」]{1,14}生誕祭/g);if(b)out.push(...b);TAGS.forEach(k=>{if(t.includes(k)&&!out.some(o=>o.includes(k)))out.push(k)});return out}
-export function splitNames(s){return s.split(/[・,、/]+/).map(x=>x.replace(/[(].*?[)]/g,'').replace(/\s/g,'')).filter(x=>x&&x.length<=14&&!/^※/.test(x))}
+export function splitNames(s){return s.split(/[・,、/]+/).map(x=>x.replace(/[(].*?[)]/g,'').replace(/^.*[⇒→]/,'').replace(/^[^(]*\(/,'').replace(/[+＋].*$/,'').replace(/[()■▼▲●◆]/g,'').replace(/\s/g,'')).filter(x=>x&&x.length>=2&&x.length<=10&&!/^※|\d|メンバー|全員|名$|ブログ|記事|一覧/.test(x))}
 function yearFor(mo,hint){const [hy,hm]=hint.split('-').map(Number);let y=hy;if(mo<hm-6)y++;else if(mo>hm+6)y--;return y}
 // hint: 'YYYY-MM' 記事の投稿年月
 export function parseSchedule(text,hint){
   const lines=prepText(text);const blocks=[];let cur=null;
-  for(const l of lines){const m=l.match(DRE);if(m){cur={y:m[1]?+m[1]:0,mo:+(m[2]||m[4]),d:+(m[3]||m[5]),lines:[l]};blocks.push(cur)}else if(cur)cur.lines.push(l)}
+  for(const l of lines){const m=l.match(DRE);if(m&&/^(に|の|から|まで|より|[~〜～、は]|を)/.test(l.slice(m[0].length).replace(/^\([^)]*\)/,'')))cur&&cur.lines.push(l);else if(m){cur={y:m[1]?+m[1]:0,mo:+(m[2]||m[4]),d:+(m[3]||m[5]),lines:[l]};blocks.push(cur)}else if(cur)cur.lines.push(l)}
   const out=[];
   for(const b of blocks){
     if(b.mo<1||b.mo>12||b.d<1||b.d>31)continue;
@@ -23,7 +23,7 @@ export function parseSchedule(text,hint){
       if(inHead){headL.push(l);continue}
       if(mk==null)continue;
       if(!l&&!buf)continue;
-      if(!l||/^【|^※|。/.test(l)){flush();mk=null;continue}
+      if(!l||/^【|^※|。|ブログトップ/.test(l)){flush();mk=null;continue}
       buf+=l;
     }
     flush();
@@ -31,10 +31,12 @@ export function parseSchedule(text,hint){
     if(/休館/.test(head)&&!/開演/.test(head))continue;
     if(!/開演/.test(head)&&!Object.keys(mem).length)continue;
     const times=[];let m;const re=/(\d{1,2}:\d{2})開演/g;while((m=re.exec(head.replace(/\s/g,''))))if(!times.includes(m[1]))times.push(m[1]);
+    head=head.replace(/(?<=「[^」]*) (?=[^」]*」)/g,'');
     const showM=head.match(/[^\s「]*「[^」]+」[^\s\d<]*/);
-    const show=showM?showM[0].replace(/公演.*$/,'公演'):(head.split(/\d{1,2}:\d{2}/)[0].replace(/<\d回目>/g,'').trim()||'公演');
+    const show=showM?showM[0].replace(/公演.*$/,'公演').replace(/^[^「]*/,''):(head.split(/\d{1,2}:\d{2}/)[0].replace(/<\d回目>/g,'').trim()||'公演');
     const tNotes={};head=head.replace(/(\d{1,2}:\d{2})公演[;:]\s*(.+?)(?=\d{1,2}:\d{2}公演|$)/g,(_,t,n)=>{tNotes[t]=n.trim();return ''});
     const gen=head.replace(show,'').replace(/(\d{1,2}:\d{2})\s*開\s*演/g,'').replace(/<\d回目>/g,'').replace(/[\/]/g,' ').replace(/\s+/g,' ').trim();
+    if(!times.length&&!Object.values(mem).some(a=>a.length))continue;
     if(!times.length)times.push('');
     times.forEach((t,i)=>{
       const notes=[gen,tNotes[t]&&(t+'公演:'+tNotes[t])].filter(Boolean);
