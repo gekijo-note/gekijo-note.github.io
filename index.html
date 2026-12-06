@@ -343,7 +343,8 @@ function presetOf(name){const n=nk(name);for(const k in PRESETS)if(n.includes(nk
 const normShowName=n=>{n=String(n||'').trim();const i=n.indexOf('「');return i>0?n.slice(i):n};
 function findShow(name){
   const L=shows();const pk=presetOf(name);if(pk)return pk;
-  for(const [k,s] of Object.entries(L))if(s.match&&nk(name).includes(nk(s.match)))return k;
+  const GEN=/^(公演|特別公演|イベント)$/;
+  for(const [k,s] of Object.entries(L))if(PRESETS[k])continue;else if(nk(s.name)===nk(normShowName(name))||(s.match&&!GEN.test(s.match)&&nk(s.match).length>=4&&/「/.test(name)&&nk(name).includes(nk(s.match))))return k;
   const inner=(name.match(/「([^」]+)」/)||[])[1]||name;
   const k='s'+Array.from(inner).reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36);
   if(!L[k]){L[k]={name:normShowName(name),match:inner,positions:[],cap:{}};findShow.added=true}
@@ -853,10 +854,18 @@ function loadLocal(){const pairs=[];try{for(let i=0;i<localStorage.length;i++){c
 $('#st').textContent='この端末に保存';
 loadLocal();
 async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  {// 以前の取り込みで残った不正な公演名・古いデータを整理
+    const L=shows();let sc=false;for(const k of Object.keys(L))if(!PRESETS[k]&&/^(公演|)$/.test(L[k].name||'')){delete L[k];sc=true}
+    const ds=Object.values(j.perfs||{}).map(p=>p.date).sort();const lo=ds[0],hi=ds[ds.length-1];const srv=new Set(ds);const ms=new Set();
+    for(const d of Object.keys(S.sched)){if(lo&&d>=lo&&d<=hi&&!srv.has(d)){delete S.sched[d];ms.add(d.slice(0,7));continue}
+      for(const p of S.sched[d])if(!PRESETS[p.showKey]&&!L[p.showKey]){p.showKey=findShow(p.show);ms.add(d.slice(0,7))}}
+    ms.forEach(saveMonth);if(sc)saveShows();
+  }
   findShow.added=false;const by={};
   for(const p of Object.values(j.perfs||{})){(by[p.date]=by[p.date]||[]).push({id:p.id,date:p.date,time:p.time,show:p.show,showKey:findShow(p.show),members:(p.members||[]).map(m=>fixName(norm(m))),notes:p.notes||[],tags:(p.tags||[]).concat(p.changed&&p.changed.length?['メンバー変更あり']:[]),changes:(p.changed||[]).map(c=>({out:(c.out||[]).map(m=>fixName(norm(m))),inn:(c.inn||[]).map(m=>fixName(norm(m)))}))})}
   const months=new Set();for(const d in by){by[d].sort((a,b)=>a.time.localeCompare(b.time));if(JSON.stringify(S.sched[d]||[])!==JSON.stringify(by[d])){S.sched[d]=by[d];months.add(d.slice(0,7))}}
   months.forEach(saveMonth);if(findShow.added)saveShows();
+  for(const rc of Object.values(S.recs)){const p=rc.perfId&&findPerf(rc.perfId);if(p&&rc.showKey!==p.showKey){rc.showKey=p.showKey;rc.members=p.members;persist(rc.id,rc)}}
   if(months.size)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
 syncRemote();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncRemote()});
