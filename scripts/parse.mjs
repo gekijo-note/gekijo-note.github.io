@@ -6,7 +6,7 @@ export function prepText(text){
 const DRE=/^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日|^(\d{1,2})\/(\d{1,2})\(/;
 const TAGS=['初日','千秋楽','卒業','女性限定','周年','特別','お披露目','昇格','復帰'];
 export function tagsOf(t){const out=[];const b=t.match(/[^\s・、;:「」]{1,14}生誕祭/g);if(b)out.push(...b);TAGS.forEach(k=>{if(t.includes(k)&&!out.some(o=>o.includes(k)))out.push(k)});return out}
-export function splitNames(s){return s.split(/[・,、/]+/).map(x=>x.replace(/[(].*?[)]/g,'').replace(/^.*[⇒→]/,'').replace(/^[^(]*\(/,'').replace(/[+＋].*$/,'').replace(/[()■▼▲●◆]/g,'').replace(/\s/g,'')).filter(x=>x&&x.length>=2&&x.length<=10&&!/^※|\d|メンバー|全員|名$|ブログ|記事|一覧/.test(x))}
+export function splitNames(s){return s.split(/[・,、/]+/).map(x=>x.replace(/[(].*?[)]/g,'').replace(/^.*[⇒→]/,'').replace(/^[^(]*\(/,'').replace(/[+＋].*$/,'').replace(/[()■▼▲●◆]/g,'').replace(/\s/g,'')).filter(x=>x&&x.length>=2&&x.length<=10&&(x==='全メンバー'||!/^※|\d|メンバー|全員|名$|ブログ|記事|一覧|^研究生$|期生$/.test(x)))}
 function yearFor(mo,hint){const [hy,hm]=hint.split('-').map(Number);let y=hy;if(mo<hm-6)y++;else if(mo>hm+6)y--;return y}
 // hint: 'YYYY-MM' 記事の投稿年月
 export function parseSchedule(text,hint){
@@ -27,7 +27,7 @@ export function parseSchedule(text,hint){
       buf+=l;
     }
     flush();
-    let head=headL.join('').replace(DRE,'').replace(/^[^)]*\)/,'');
+    let head=headL.join('').replace(DRE,'').replace(/^\s*\([^)]*\)/,'');
     if(/休館/.test(head)&&!/開演/.test(head))continue;
     if(!/開演/.test(head)&&!Object.keys(mem).length)continue;
     const times=[];let m;const re=/(\d{1,2}:\d{2})開演/g;while((m=re.exec(head.replace(/\s/g,''))))if(!times.includes(m[1]))times.push(m[1]);
