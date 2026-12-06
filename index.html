@@ -653,7 +653,7 @@ function renderRecs(){
   if(ALL.length&&!L.length){$('#recList').innerHTML='<div class="card"><p class="mut">条件に合う記録はありません。</p></div>';return}
   if(!L.length){$('#recList').innerHTML='<div class="card"><p>まだ記録がありません。「予定」の公演から「記録する」を押すか、右上の「記録を追加」から始めてください。</p></div>';return}
   $('#recList').innerHTML=L.map(r=>{const dl=dLabel(r.date);const sh=shows()[r.showKey];
-    return '<article class="card rec ticket"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(r.time||'')+'</div><h3>'+esc(sh?sh.name:'公演')+'</h3>'+(r.bday?'<span class="chip tag">'+esc(r.bday)+'生誕祭</span>':'')
+    return '<article class="card rec ticket"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(r.time||'')+'</div><h3>'+esc(sh?sh.name:'（公演名なし）')+'</h3>'+(r.bday?'<span class="chip tag">'+esc(r.bday)+'生誕祭</span>':'')
     +'<div>'+(r.kind==='お見送り'?(r.seat?seatName(r.seat)+'（お見送り当選から入場）':'お見送り（ロビー）'):seatName(r.seat))+(r.frame?'<span class="mut">　'+esc(r.frame)+'</span>':'')+(r.ticket?'<span class="mut">　チケット '+esc(r.ticket)+'</span>':'')+'</div>'
     +(r.memo?'<p style="margin:6px 0;white-space:pre-wrap">'+esc(r.memo)+'</p>':'')
     +(r.photos&&r.photos.length?'<div class="photos">'+r.photos.map(p=>'<img data-ph="'+esc(p.id)+'" alt="写真">').join('')+'</div>':'')
@@ -711,7 +711,7 @@ function renderApps(){
   const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
   const w=L.filter(a=>a.status==='当選').length,o=L.filter(a=>a.status==='お見送り').length,l=L.filter(a=>a.status==='落選').length,p=L.filter(a=>a.status==='応募中').length;
   $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o,l)+'</b>当選率（お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div></div>'
-   +(L.length?L.map(a=>{const dl=dLabel(a.date);return '<article class="card appi"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(a.time||'')+'</div><strong>'+esc(shows()[a.showKey]?.name||'公演')+'</strong>'
+   +(L.length?L.map(a=>{const dl=dLabel(a.date);return '<article class="card appi"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(a.time||'')+'</div><strong>'+esc(shows()[a.showKey]?.name||'（公演名なし）')+'</strong>'
      +(a.frame?'<div class="mut">'+esc(a.frame)+'</div>':'')+(a.ticket?'<div>チケット番号 <strong>'+esc(a.ticket)+'</strong></div>':'')+(a.memo?'<div class="mut">'+esc(a.memo)+'</div>':'')
      +(a.virtual?'<div style="margin-top:6px"><span class="chip tag">'+(a.status==='お見送り'?'お見送り当選':'当選')+'</span><span class="mut">観覧記録から</span></div></div><button class="btn sm sub" data-ropen="'+esc(a.rec)+'">記録を開く</button></article>'
        :'<div style="margin-top:6px">'+seg(a.id,a.status)+'</div></div><button class="btn sm sub" data-aopen="'+esc(a.id)+'">編集</button></article>')}).join('')
@@ -865,8 +865,18 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
   for(const p of Object.values(j.perfs||{})){(by[p.date]=by[p.date]||[]).push({id:p.id,date:p.date,time:p.time,show:p.show,showKey:findShow(p.show),members:(p.members||[]).map(m=>fixName(norm(m))),notes:p.notes||[],tags:(p.tags||[]).concat(p.changed&&p.changed.length?['メンバー変更あり']:[]),changes:(p.changed||[]).map(c=>({out:(c.out||[]).map(m=>fixName(norm(m))),inn:(c.inn||[]).map(m=>fixName(norm(m)))}))})}
   const months=new Set();for(const d in by){by[d].sort((a,b)=>a.time.localeCompare(b.time));if(JSON.stringify(S.sched[d]||[])!==JSON.stringify(by[d])){S.sched[d]=by[d];months.add(d.slice(0,7))}}
   months.forEach(saveMonth);if(findShow.added)saveShows();
-  for(const rc of Object.values(S.recs)){const p=rc.perfId&&findPerf(rc.perfId);if(p&&rc.showKey!==p.showKey){rc.showKey=p.showKey;rc.members=p.members;persist(rc.id,rc)}}
-  if(months.size)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
+  // 記録・応募を正しい公演に付け直す（ID→日付と時刻→その日の唯一の公演の順で探す）
+  const L2=shows();const relink=o=>{let p=o.perfId&&findPerf(o.perfId);const day=S.sched[o.date]||[];
+    if(!p&&o.date)p=day.find(x=>o.time&&x.time===o.time)||(day.length===1?day[0]:null);
+    if(!p){if(o.showKey&&!L2[o.showKey]){o.showKey='';return true}return false}
+    let ch=false;if(o.perfId!==p.id){o.perfId=p.id;ch=true}if(o.showKey!==p.showKey){o.showKey=p.showKey;o.members=p.members;ch=true}return ch};
+  let fixed=false;
+  for(const rc of Object.values(S.recs))if(relink(rc)){persist(rc.id,rc);fixed=true}
+  let af=false;for(const [k,v0] of Object.entries(S.apps)){let v=v0;const m=k.match(/^(\d{4}-\d\d-\d\d)_(.*)$/);
+    if(m&&!findPerf(k)&&!(v&&v.perfId&&findPerf(v.perfId))){v=typeof v==='string'?{status:v}:{...v};v.date=v.date||m[1];v.time=v.time||(m[2]==='--'?'':m[2]);S.apps[k]=v;af=true}
+    if(v&&typeof v==='object'&&v.date&&relink(v))af=true}
+  if(af){saveApps();fixed=true}
+  if(months.size||fixed)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
 syncRemote();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncRemote()});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
