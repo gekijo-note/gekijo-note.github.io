@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>劇場ノート</title>
+<meta name="description" content="AKB48劇場公演の予定・ポジション・観覧記録をまとめる非公式ファンアプリ">
+<meta name="theme-color" content="#e4007f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="劇場ノート">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 推し活の手帳。明るく、でも記録帳として整然と
+   IDEA: 劇場の座席表とチケット半券
+   PICTURE: 劇場の座席マップ（記録でも統計でも主役）
+   COLOUR and TYPE: 劇場ピンク主役、白地、モニターの水色をアクセント / Zen Maru Gothic + Zen Kaku Gothic New
+   LAYOUT: スマホ1カラム、下部タブ、カードは半券風 */
+:root{color-scheme:light dark;--bg:light-dark(#fff6fa,#170a12);--card:light-dark(#fff,#24111d);--ink:light-dark(#2b0d1e,#f8e8f1);--mut:light-dark(#86566e,#c79db4);--pink:#e4007f;--pk2:light-dark(#ffd9ea,#4d1736);--pk3:light-dark(#fff0f6,#2e1525);--line:light-dark(#f2cfe0,#3d2132);--sky:#14b4e6;--ok:light-dark(#0a7f5a,#4fd6a6);--ng:light-dark(#9a3a3a,#ff9b9b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif;line-height:1.15;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+textarea{min-height:110px;resize:vertical}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.btn{min-height:44px;border:0;border-radius:999px;padding:0 18px;background:var(--pink);color:#fff;font-weight:700;cursor:pointer}
+.btn.sub{background:var(--pk2);color:var(--ink)}.btn.sm{min-height:36px;padding:0 13px;font-size:14px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--pink);color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px) 16px;display:flex;align-items:end;justify-content:space-between;gap:12px}
+.top h1{font-size:30px}.top small{opacity:.9;font-size:13px}
+main{max-width:760px;margin:0 auto;padding:16px max(4vw,12px)}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut);font-size:14px}
+.chip{display:inline-flex;align-items:center;min-height:30px;padding:2px 10px;border-radius:999px;background:var(--pk3);border:1px solid var(--line);font-size:14px;margin:2px}
+.chip.fav{background:var(--pink);color:#fff;border-color:var(--pink)}
+.pick h4{margin:10px 0 2px;font-size:13px;color:var(--mut)}.pick .chip{min-height:40px;padding:2px 12px}
+.chip.tag{background:transparent;border-color:var(--pink);color:var(--pink);font-weight:700}
+button.chip{cursor:pointer;min-height:36px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{min-height:60px;border:0;background:none;font-weight:700;font-size:15px;padding:0;color:var(--mut);cursor:pointer}
+nav.tabs button.on{color:var(--pink);box-shadow:inset 0 3px 0 var(--pink)}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;display:none;max-width:90vw}
+</style>
+<header class="top"><div><h1>劇場ノート</h1><small>AKB48劇場の公演・観覧記録</small></div><small id="st">読み込み中…</small></header>
+<main>
+
+<style>
+.perf{display:grid;grid-template-columns:76px 1fr;gap:12px;border-left:6px solid var(--pink)}
+.perf .d{font-family:"Zen Maru Gothic";font-size:26px;line-height:1;white-space:nowrap}.perf .d small{display:block;font-size:13px;color:var(--mut);margin-top:4px}
+.perf h3{font-size:17px}.perf.past{opacity:.62}
+.st-当選{color:var(--ok);font-weight:700}.st-落選{color:var(--ng)}
+.pos{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.pos table{border-collapse:collapse;width:100%;font-size:14px}.pos td{padding:4px 6px;border-bottom:1px solid var(--line)}
+.amb{color:var(--mut)}
+details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
+</style>
+<section class="view on" id="v-sched">
+  <details class="card" id="imp">
+    <summary>ブログを取り込む</summary>
+    <p class="mut">スケジュール記事の本文を貼り付けて「取り込む」。同じ日付は上書きされ、観覧記録は残ります。</p>
+    <textarea id="impText" placeholder="12/6(日)　「ここからだ」公演&#10;13:00開演／17:30開演&#10;【出演メンバー】&#10;○○・○○・…"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" id="impBtn">取り込む</button><label class="btn sub" style="display:inline-flex;align-items:center">スクショ・PDFから<input type="file" id="impFile" accept="image/*,application/pdf,.pdf" multiple hidden></label><button class="btn sub" id="pasteBtn">クリップボードから貼り付け</button><span class="mut" id="impMsg"></span></div>
+  <details style="margin-top:10px"><summary>iPhoneのショートカットで取り込みを楽にする</summary>
+    <ol class="how">
+      <li>「ショートカット」アプリで新規ショートカットを作り、詳細設定で「共有シートに表示」をオン（受け取る種類：Safari Webページ）</li>
+      <li>アクション「入力からテキストを取得」を追加</li>
+      <li>アクション「クリップボードにコピー」を追加</li>
+      <li>アクション「URLを開く」を追加し、このページのURLを入れる</li>
+      <li>Safariでスケジュールのブログを開き、共有ボタンからこのショートカットを実行</li>
+      <li>このページの「ブログを取り込む」欄を長押しして「ペースト」→「取り込む」</li>
+    </ol>
+    <p class="mut">テキストが空になる場合は、2の前に「URLの内容を取得」と「HTMLからリッチテキストを作成」を入れてください。</p>
+  </details>
+  </details>
+  <div class="card">
+    <div class="row"><strong>推しメンで絞り込み</strong><span class="mut" id="favNote"></span></div>
+    <div id="favChips" style="margin:6px 0"></div>
+    <details id="picker"><summary>メンバーを選ぶ</summary><div id="pickBody"></div></details>
+    <div class="row" style="margin-top:8px">
+      <select id="favMode" style="width:auto"><option value="any">誰か1人でも出演</option><option value="all">全員が同時出演</option><option value="off">絞り込みなし</option></select>
+      <label class="row mut"><input type="checkbox" id="showPast" style="width:auto"> 過去の公演も表示</label>
+    </div>
+  </div>
+  <style>
+  .mbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 0;display:flex;gap:6px;align-items:center}
+  .mbar[hidden]{display:none}
+  .mbar .ms{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;flex:1;scrollbar-width:none}
+  .mbar .ms button{flex:none;scroll-snap-align:center;min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .mbar .ms button.on{background:var(--pink);border-color:var(--pink);color:#fff}
+  .mbar .ms small{font-weight:400;margin-left:4px;opacity:.8}
+  .mbar>button{flex:none;width:40px;min-height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-size:18px;cursor:pointer}
+  </style>
+  <div class="mbar" id="mbar" hidden><button id="mPrev" aria-label="前の月">‹</button><div class="ms" id="mList"></div><button id="mNext" aria-label="次の月">›</button></div>
+  <div id="schedList"></div>
+</section>
+
+<style>
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;display:none;padding:16px max(4vw,12px) 120px}
+.sheet.on{display:block}.sheet .in{max-width:760px;margin:0 auto}
+.f{margin:12px 0}.f label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
+.seatwrap{overflow-x:auto;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}
+#rMap svg{min-width:820px}.seatwrap svg{display:block;min-width:600px;width:100%;height:auto}
+.seat{cursor:pointer}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+.rec h3{font-size:17px}.ticket{display:grid;grid-template-columns:1fr auto;gap:10px;border-right:6px dashed var(--pk2)}
+.big{font-family:"Zen Maru Gothic";font-size:24px;color:var(--pink);white-space:nowrap;text-align:right}
+</style>
+<style>
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{min-height:38px;border:0;background:var(--card);padding:0 10px;font-weight:700;font-size:14px;cursor:pointer;color:var(--mut)}
+.seg button+button{border-left:1.5px solid var(--line)}
+.seg button.on[data-s="応募中"]{background:var(--pk2);color:var(--ink)}.seg button.on[data-s="当選"]{background:var(--pink);color:#fff}.seg button.on[data-s="お見送り"]{background:var(--sky);color:#fff;filter:saturate(.6)}.seg button.on[data-s="落選"]{background:var(--mut);color:var(--bg)}
+.appi{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+</style>
+<section class="view" id="v-app">
+  <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">応募状況</h2><button class="btn" id="newApp">応募を追加</button></div>
+  <div id="appBody"></div>
+</section>
+<section class="view" id="v-rec">
+  <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">観覧記録</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショから記録<input type="file" id="recFile" accept="image/*" hidden></label><button class="btn" id="newRec">記録を追加</button></div></div>
+  <div id="recList"></div>
+</section>
+
+<style>
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi div{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{display:block;font-family:"Zen Maru Gothic";font-size:clamp(26px,7vw,34px);color:var(--pink);line-height:1.1}
+.bar{display:grid;grid-template-columns:7.5em 1fr 2.5em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--pink)}
+.bar span:last-child{text-align:right}
+table.t{border-collapse:collapse;width:100%;font-size:14px}table.t td,table.t th{padding:6px;border-bottom:1px solid var(--line);text-align:left}table.t .n{text-align:right;white-space:nowrap}
+</style>
+<section class="view" id="v-stat"><div class="card"><h3>まとめ画像</h3><p class="mut">統計を1枚の画像にまとめて、保存やSNSへの投稿ができます。</p><div class="row"><select id="shYear" style="width:auto"></select><button class="btn" id="shBtn">画像を作る</button><button class="btn sub" id="shSave" hidden>保存・共有</button></div><div id="shPrev" style="margin-top:10px"></div></div><div id="statBody"></div>
+  <div class="card"><h3>データのバックアップ</h3>
+    <p class="mut">記録はこの端末のブラウザに保存されています。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておいてください。</p>
+    <div class="row"><button class="btn" id="bkOut">バックアップを書き出す</button><label class="btn sub" style="display:inline-flex;align-items:center">読み込む<input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
+  </div>
+  <p class="mut" style="text-align:center;margin:24px 0">劇場ノートは非公式のファンアプリです。AKB48および関係各社とは関係ありません。</p>
+</section>
+
+<style>
+.grid{border-collapse:collapse;font-size:13px}.grid th,.grid td{border:1px solid var(--line);padding:2px;text-align:center}
+.grid th.p{writing-mode:vertical-rl;padding:6px 2px;font-weight:700;max-height:9em}
+.grid td.m{text-align:left;white-space:nowrap;padding:4px 8px;position:sticky;left:0;background:var(--card)}
+.grid input{width:22px;height:22px;margin:0}
+ol.how{padding-left:1.3em}ol.how li{margin:4px 0}
+</style>
+<div id="dataBody" hidden></div>
+</main>
+
+<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<nav class="tabs"><button data-v="sched" class="on">予定</button><button data-v="app">応募</button><button data-v="rec">記録</button><button data-v="stat">統計</button></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').replace(/[\s　]+/g,'').trim();
+const WD='日月火水木金土';
+const UNITS={
+ reset:`坂川陽香 - 橋本恵理子 - 橋本陽菜 - 川村結衣 - 秋山由奈 - 徳永羚海 - 近藤沙樹 - 黒須遥香 - 千葉恵里
+大盛真歩 - 込山榛香 - 髙橋彩音 - 倉野尾成美 - 長友彩海 - 村山彩希 - 花田藍衣 - 山﨑空 - 工藤華純 - 山内瑞葵 - 山口結愛 - 橋本陽菜 - 大賀彩姫 - 森川優
+徳永羚海 - 畠山希美 - 水島美結 - 山口結愛 - 橋本陽菜 - 長友彩海 - 久保姫菜乃 - 山内瑞葵 - 丸山ひなた
+岩立沙穂 - 太田有紀 - 永野芹佳 - 鈴木くるみ - 長友彩海 - 成田香姫奈 - 畠山希美 - 秋山由奈
+正鋳真優 - 平田侑希 - 鈴木くるみ - 新井彩永 - 岩立沙穂 - 福岡聖菜 - 迫由芽実
+田口愛佳 - 福岡聖菜 - 久保姫菜乃 - 下尾みう - 工藤華純 - 正鋳真優 - 坂川陽香 - 黒須遥香
+武藤小麟 - 布袋百椛 - 倉野尾成美 - 八木愛月 - 橋本陽菜 - 福岡聖菜 - 近藤沙樹 - 水島美結 - 行天優莉奈 - 岩立沙穂
+長友彩海 - 橋本陽菜 - 向井地美音 - 佐藤綺星 - 迫由芽実 - 徳永羚海 - 山根涼羽`,
+ kokokara:`千葉恵里 - 橋本陽菜 - 奥本カイリ - 牧戸愛茉 - 布袋百椛
+小栗有以 - 橋本恵理子 - 髙橋彩音 - 長友彩海 - 佐藤綺星
+山内瑞葵 - 花田藍衣 - 徳永羚海 - 大盛真歩 - 下尾みう - 橋本陽菜 - 倉野尾成美 - 平田侑希 - 久保姫菜乃
+秋山由奈 - 正鋳真優 - 畠山希美 - 山根涼羽
+水島美結 - 布袋百椛 - 白鳥沙怜 - 田中沙友利 - 新井彩永 - 黒須遥香
+佐藤綺星 - 長友彩海 - 久保姫菜乃 - 太田有紀
+山﨑空 - 川村結衣 - 丸山ひなた - 髙橋舞桜 - 正鋳真優
+永野芹佳 - 坂川陽香 - 鈴木くるみ - 平田侑希
+下尾みう - 迫由芽実 - 佐藤綺星 - 近藤沙樹 - 黒須遥香
+倉野尾成美 - 田口愛佳 - 正鋳真優 - 成田香姫奈 - 山内瑞葵
+鈴木くるみ - 工藤華純 - 水島美結 - 渡邊葵心 - 秋山由奈
+山口結愛 - 武藤小麟 - 森川優
+八木愛月 - 徳永羚海 - 新井彩永
+向井地美音 - 太田有紀 - 千葉恵里 - 岩立沙穂 - 鈴木くるみ - 行天優莉奈 - 髙橋彩音
+伊藤百花 - 平田侑希 - 大賀彩姫 - 永野芹佳
+村山彩希 - 成田香姫奈 - 福岡聖菜 - 秋山由奈 - 田口愛佳 - 坂川陽香`,
+ yume:`坂川陽香 - 奥本カイリ - 迫由芽実
+久保姫菜乃 - 秋山由奈 - 佐藤綺星
+山内瑞葵 - 正鋳真優 - 伊藤百花
+倉野尾成美 - 成田香姫奈
+新井彩永 - 福岡聖菜 - 小栗有以
+髙橋彩音 - 田中沙友利 - 太田有紀
+山口結愛 - 下尾みう - 黒須遥香
+山﨑空 - 近藤沙樹 - 工藤華純`,
+ mt:`小栗有以
+佐藤綺星
+福岡聖菜
+秋山由奈
+山﨑空
+下尾みう
+山内瑞葵
+八木愛月
+近藤沙樹
+伊藤百花
+成田香姫奈
+行天優莉奈
+新井彩永
+坂川陽香
+長友彩海
+倉野尾成美`,
+ tewo:`丸山ひなた → 森川優
+花田藍衣 → 渡邊葵心 - 黒須遥香
+近藤沙樹 - 向井地美音 - 正鋳真優
+白鳥沙怜 → 田中沙友利
+伊藤百花 → 牧戸愛茉 - 丸山ひなた
+奥本カイリ
+川村結衣 → 髙橋舞桜 - 岩立沙穂
+大賀彩姫 - 迫由芽実`,
+ mirai:`八木愛月
+正鋳真優
+山口結愛 - 花田藍衣
+橋本恵理子
+迫由芽実
+小濱心音 - 川村結衣 - 新井彩永 - 工藤華純
+水島美結
+平田侑希
+久保姫菜乃 - 伊藤百花
+山﨑空 - 新井彩永
+成田香姫奈 - 太田有紀 - 奥本カイリ
+佐藤綺星
+秋山由奈
+新井彩永 - 工藤華純
+畠山希美 - 工藤華純
+布袋百椛 - 白鳥沙怜`};
+function unitLines(text,s){let n=0;text.split(/\r?\n/).forEach(l=>{l=l.trim();if(!l||/^(M|EN|MC)\s*\d|^(アンコール|本編|前座)/i.test(l))return;
+  let parts=l.split(/\s*(?:→|->|⇒|\s-\s|－|ー\s|・|、|\/|／)\s*/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length===1&&/\s/.test(parts[0]))parts=[parts[0].split(/\s+/).pop()];
+  parts=parts.map(norm).filter(x=>x&&x.length<=14);if(!parts.length)return;const pos=parts[0];
+  if(!s.positions.includes(pos))s.positions.push(pos);
+  const ord=/→|->|⇒/.test(l)&&parts.length>1?[parts[1],parts[0],...parts.slice(2)]:parts;s.rank=s.rank||{};s.rank[pos]=[...new Set([...ord,...(s.rank[pos]||[])])];
+  parts.forEach(m=>{s.cap[m]=[...new Set([...(s.cap[m]||[]),pos])];n++})});return n}
+const PRESETS={
+ reset:{name:'「RESET」公演',match:'RESET'},
+ kokokara:{name:'「ここからだ」公演',match:'ここからだ'},
+ yume:{name:'「夢のポップスター」公演',match:'夢のポップスター'},
+ mt:{name:'「M.T.に捧ぐ」公演',match:'M.T.に捧ぐ'},
+ tewo:{name:'「手をつなぎながら」公演',match:'手をつなぎながら'},
+ mirai:{name:'「そこに未来はある」公演',match:'そこに未来はある'}};
+const preset=k=>{const s={...PRESETS[k],positions:[],cap:{}};if(UNITS[k])unitLines(UNITS[k],s);return s};
+const ROSTER=[
+ ['13〜15期',['岩立沙穂','福岡聖菜']],
+ ['チーム8',['小栗有以','行天優莉奈','倉野尾成美','坂川陽香','下尾みう','髙橋彩音','徳永羚海','永野芹佳','橋本陽菜']],
+ ['ドラフト2期',['千葉恵里']],
+ ['16期',['黒須遥香','長友彩海','武藤小麟','山内瑞葵','山根涼羽']],
+ ['17期',['太田有紀','佐藤綺星','橋本恵理子','畠山希美','平田侑希','布袋百椛','正鋳真優','水島美結','山﨑空']],
+ ['18期',['秋山由奈','新井彩永','工藤華純','久保姫菜乃','迫由芽実','成田香姫奈','八木愛月','山口結愛']],
+ ['19期',['伊藤百花','奥本カイリ','川村結衣']],
+ ['20期研究生',['大賀彩姫','近藤沙樹','丸山ひなた']],
+ ['21期研究生',['髙橋舞桜','田中沙友利','牧戸愛茉','森川優','渡邊葵心']],
+ ['22期研究生',['大西ゆな','長谷川百々花','前田衣澄','山内利乃明']]];
+const isAll=ms=>(ms||[]).some(m=>/全メンバー|全員/.test(m));
+const TAGS=['初日','千秋楽','卒業','女性限定','周年','特別','お披露目','昇格','復帰'];
+const S={meta:{favs:[],mode:'any',past:false},shows:null,apps:{},sched:{},recs:{}};
+let col=null;const assets=true,downloads=true;
+function saveFile(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
+/* 写真はIndexedDBに保存 */
+const IDB=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('gekijo-note',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=(m,f)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('photos',m);const q=f(t.objectStore('photos'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return {put:(k,v)=>tx('readwrite',s=>s.put(v,k)),get:k=>tx('readonly',s=>s.get(k)),del:k=>tx('readwrite',s=>s.delete(k)),keys:()=>tx('readonly',s=>s.getAllKeys())}})();
+const urlCache={};
+function hydrate(root){(root||document).querySelectorAll('img[data-ph]:not([src])').forEach(async im=>{const id=im.dataset.ph;try{if(!urlCache[id]){const b=await IDB.get(id);if(!b)return;urlCache[id]=URL.createObjectURL(b)}im.src=urlCache[id]}catch(e){}})}
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),'image/jpeg',0.85)};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
+const shows=()=>{if(!S.shows)S.shows={};for(const k in PRESETS){const c=S.shows[k];if(!c||!c.fixed)S.shows[k]=Object.assign(preset(k),{fixed:1})}return S.shows};
+
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2600)}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function dLabel(ds){const [y,m,d]=ds.split('-').map(Number);return {md:m+'/'+d,wd:WD[new Date(y,m-1,d).getDay()],y}}
+
+/* ---------- 保存 ---------- */
+const Q={};
+function persist(id,obj){
+  const data=JSON.parse(JSON.stringify(obj));
+  if(col){Q[id]=(Q[id]||Promise.resolve()).then(()=>col.doc(id).set(data)).catch(e=>toast('保存できませんでした（'+((e&&e.code)||'error')+'）'));}
+  else{try{localStorage.setItem('akbnote:'+id,JSON.stringify(data))}catch(e){}}
+}
+function unpersist(id){
+  if(col){Q[id]=(Q[id]||Promise.resolve()).then(()=>col.doc(id).delete()).catch(()=>{})}
+  else{try{localStorage.removeItem('akbnote:'+id)}catch(e){}}
+}
+function migrate(){
+  const L=shows();const months=new Set();let sc=false;
+  for(const d in S.sched)for(const p of S.sched[d]){if(PRESETS[p.showKey])continue;const pk=presetOf(p.show)||presetOf(L[p.showKey]?.name||'');if(pk){p.showKey=pk;months.add(d.slice(0,7))}}
+  for(const k of Object.keys(L))if(!PRESETS[k]&&presetOf(L[k].name)){delete L[k];sc=true}else if(!PRESETS[k]&&normShowName(L[k].name)!==L[k].name){L[k].name=normShowName(L[k].name);sc=true}
+  for(const r of Object.values(S.recs))if(r.showKey&&!PRESETS[r.showKey]){const pk=presetOf(L[r.showKey]?.name||'');if(pk){r.showKey=pk;persist(r.id,r)}}
+  months.forEach(saveMonth);if(sc)saveShows();
+}
+function ingestAll(pairs){
+  CANON=null;
+  S.sched={};S.recs={};S.apps={};S.shows=null;S.meta={favs:[],mode:'any',past:false};
+  for(let [id,d] of pairs){
+    try{d=JSON.parse(JSON.stringify(d||{}))}catch(e){continue}
+    if(id==='meta')Object.assign(S.meta,d);
+    else if(id==='shows'){S.shows=d.list||null;if(S.shows)for(const k in PRESETS)delete S.shows[k]}
+    else if(id==='apps')S.apps=d.map||{};
+    else if(id.startsWith('sch-'))Object.assign(S.sched,d.days||{});
+    else if(id.startsWith('rec-'))S.recs[id]=d;
+  }
+}
+const saveMeta=()=>persist('meta',S.meta);
+const saveShows=()=>persist('shows',{list:shows()});
+const saveApps=()=>persist('apps',{map:S.apps});
+const app=id=>{const a=S.apps[id];return a==null?{}:typeof a==='string'?{status:a}:a};
+const pidOf=(id,a)=>(a&&a.perfId)||(findPerf(id)?id:null);
+const appsOf=perfId=>Object.keys(S.apps).filter(k=>pidOf(k,app(k))===perfId).map(k=>({...app(k),id:k}));
+const newKey=()=>'a-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const STS=['応募中','当選','お見送り','落選'];const isWin=s=>s==='当選'||s==='お見送り';const decided=s=>isWin(s)||s==='落選';
+const FRAMES=['一般枠','映像倉庫会員枠','柱の会 会員枠','ファミリー・カップル枠','女性・小中学生枠','メンバーFC枠','100発98中権利','お見送り会参加権付きロビー観覧チケット'];
+const seg=(id,st)=>'<div class="seg" role="group" aria-label="応募状況">'+STS.map(o=>'<button data-id="'+esc(id)+'" data-s="'+o+'" class="'+(o===st?'on':'')+'" aria-pressed="'+(o===st)+'">'+o+'</button>').join('')+'</div>';
+function saveMonth(ym){const days={};for(const d in S.sched)if(d.startsWith(ym))days[d]=S.sched[d];persist('sch-'+ym,{days})}
+
+/* ---------- ブログ解析 ---------- */
+const fold=x=>x.replace(/[﨑]/g,'崎').replace(/[髙]/g,'高').replace(/[邊邉]/g,'辺').replace(/[濱濵]/g,'浜').replace(/[齋齊]/g,'斉');
+const OG='柏木由紀 岡田奈々 小嶋真子 本田仁美 武藤十夢 宮崎美穂 横山由依 峯岸みなみ 込山榛香 大家志津香 谷口めぐ 佐々木優佳里 中西智代梨 加藤玲奈 高橋朱里 久保怜音 小田えりな 西川怜 福留光帆 浅井七海 山邊歩夢 清水麻璃亜 吉川七瀬 大西桃香 湯本亜美 岩本輝雨 達家真姫宝 稲垣香織 佐藤美波 田北香世子 野澤玲奈 馬嘉伶 服部有菜 村山彩希 大盛真歩 向井地美音 田口愛佳 鈴木くるみ 白鳥沙怜 花田藍衣 前田敦子 大島優子 篠田麻里子 高橋みなみ 小嶋陽菜 渡辺麻友 指原莉乃 板野友美 河西智美 島崎遥香 川栄李奈 入山杏奈 北原里英 宮澤佐江 秋元才加 梅田彩佳 倉持明日香 増田有華 小林香菜 内田眞由美 藤江れいな 仁藤萌乃 菊地あやか 佐藤亜美菜 大和田南那 西野未姫 岡田彩花 相笠萌 樋渡結依 永尾まりや 田野優花 茂木忍 市川愛美 下口ひなな 千葉恵里 篠崎彩奈 飯野雅 鈴木優香 鈴木玖里 武藤小麟 長久玲奈 坂口渚沙 太田奈緒 濱咲友菜 歌田初夏 倉野尾成美 行天優莉奈 大竹ひとみ 平野ひかる 山田杏華 道枝咲 庄司なぎさ 石綿星南 立仙百佳 奥原妃奈子 宮里莉羅 小林蘭 多田京加 黒須遥香 長友彩海 前田彩佳 安田叶 山内瑞葵 佐藤詩識 鈴木くるみ 久保怜音'.split(' ');
+let CANON=null;const canon=x=>{if(!CANON){CANON={};ROSTER.forEach(g=>g[1].forEach(m=>CANON[fold(m)]=m));Object.values(UNITS).join('\n').split(/[\s\-→]+/).concat(OG,(S.meta&&S.meta.extra)||[]).forEach(m=>{if(m&&!CANON[fold(m)])CANON[fold(m)]=m})}return CANON[fold(x)]||x};
+function guessYear(m){const n=new Date();let y=n.getFullYear();const c=n.getMonth()+1;if(m<c-6)y++;else if(m>c+6)y--;return y}
+const nk=x=>String(x||'').normalize('NFKC').replace(/\s/g,'').toUpperCase();
+function presetOf(name){const n=nk(name);for(const k in PRESETS)if(n.includes(nk(PRESETS[k].match)))return k;return null}
+const normShowName=n=>{n=String(n||'').trim();const i=n.indexOf('「');return i>0?n.slice(i):n};
+function findShow(name){
+  const L=shows();const pk=presetOf(name);if(pk)return pk;
+  for(const [k,s] of Object.entries(L))if(s.match&&nk(name).includes(nk(s.match)))return k;
+  const inner=(name.match(/「([^」]+)」/)||[])[1]||name;
+  const k='s'+Array.from(inner).reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36);
+  if(!L[k]){L[k]={name:normShowName(name),match:inner,positions:[],cap:{}};findShow.added=true}
+  return k;
+}
+function tagsOf(t){
+  const out=[];const b=t.match(/[^\s・、；;:：「」]{1,14}生誕祭/g);if(b)out.push(...b);
+  TAGS.forEach(k=>{if(t.includes(k)&&!out.some(o=>o.includes(k)))out.push(k)});return out;
+}
+function prepText(text){
+  return String(text||'').normalize('NFKC').replace(/\r/g,'').split('\n').map(l=>l.replace(/[\u3000\t ]+/g,(m,o,str)=>/[A-Za-z]/.test(str[o-1]||'')&&/[A-Za-z]/.test(str[o+m.length]||'')?' ':'').trim());
+}
+function lev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function allNames(){canon('');return [...new Set(Object.values(CANON))]}
+function fixName(x,loose){const c=canon(x);if(CANON[fold(x)])return c;if(x.length<3)return x;let best=null,bd=9;for(const n of allNames()){const d=lev(fold(x),fold(n));if(d<bd){bd=d;best=n}}return bd<=(loose&&x.length>=4?2:1)?best:x}
+function splitNames(s,loose){return s.split(/[・,、，\/／]+/).map(x=>fixName(norm(x.replace(/[（(].*?[）)]/g,'')),loose)).filter(x=>x&&x.length<=14&&!/^※/.test(x))}
+function parseBlog(text,loose){
+  const lines=prepText(text);
+  const DRE=/^(\d{1,2})\/(\d{1,2})\s*\(|^(\d{1,2})月(\d{1,2})日/;
+  const blocks=[];let cur=null;
+  for(const l of lines){const m=l.match(DRE);if(m){cur={mo:+(m[1]||m[3]),d:+(m[2]||m[4]),lines:[l]};blocks.push(cur)}else if(cur)cur.lines.push(l)}
+  const out=[];findShow.added=false;
+  for(const b of blocks){
+    if(b.mo<1||b.mo>12||b.d<1||b.d>31)continue;
+    const y=guessYear(b.mo);const date=y+'-'+String(b.mo).padStart(2,'0')+'-'+String(b.d).padStart(2,'0');
+    const headL=[],mem={};let mk=null,buf='',inHead=true;
+    const flush=()=>{if(mk!=null&&buf){(mem[mk]=mem[mk]||[]).push(...splitNames(buf,loose))}buf=''};
+    for(const l of b.lines){
+      if(/出演メンバー/.test(l)){flush();inHead=false;const t=l.match(/(\d{1,2}:\d{2})/);mk=t?t[1]:'all';buf=l.replace(/^.*出演メンバー[^】]*】?[:]?/,'');continue}
+      if(inHead){headL.push(l);continue}
+      if(mk==null)continue;
+      if(!l||/^【|^※|。/.test(l)){flush();mk=null;continue}
+      buf+=l;
+    }
+    flush();
+    let head=headL.join('').replace(DRE,'').replace(/^[^)]*\)/,'');
+    if(/休館/.test(head)&&!/開演/.test(head))continue;
+    if(!/開演/.test(head)&&!Object.keys(mem).length)continue;
+    const times=[];let m;const re=/(\d{1,2}:\d{2})開演/g;while((m=re.exec(head.replace(/\s/g,''))))if(!times.includes(m[1]))times.push(m[1]);
+    const showM=head.match(/[^\s「]*「[^」]+」[^\s\d]*/);
+    const show=showM?showM[0].replace(/公演.*$/,'公演'):(head.split(/\d{1,2}:\d{2}/)[0].trim()||'公演');
+    const tNotes={};head=head.replace(/(\d{1,2}:\d{2})公演[;:]\s*(.+?)(?=\d{1,2}:\d{2}公演|$)/g,(_,t,n)=>{tNotes[t]=n.trim();return ''});
+    let gen=head.replace(show,'').replace(/(\d{1,2}:\d{2})\s*開\s*演/g,'').replace(/[\/]/g,' ').replace(/\s+/g,' ').trim();
+    if(!times.length)times.push('');
+    for(const t of times){
+      const notes=[gen,tNotes[t]&&(t+'公演:'+tNotes[t])].filter(Boolean);
+      const members=[...new Set(mem[t]||mem.all||Object.values(mem)[0]||[])];
+      out.push({id:date+'_'+(t||'--'),date,time:t,show,showKey:findShow(show),members,notes,tags:tagsOf(show+' '+notes.join(' '))});
+    }
+  }
+  return out;
+}
+function doImport(text,loose){
+  const res=parseBlog(text,loose);
+  if(!res.length){$('#impMsg').textContent='日付（例：12/6(日)）が見つかりませんでした。';return}
+  const by={};res.forEach(p=>(by[p.date]=by[p.date]||[]).push(p));
+  const months=new Set();for(const d in by){S.sched[d]=by[d];months.add(d.slice(0,7))}
+  months.forEach(saveMonth);if(findShow.added)saveShows();
+  $('#impMsg').textContent=Object.keys(by).length+'日分・'+res.length+'公演を取り込みました';
+  $('#impText').value='';render();return res.length;
+}
+$('#impBtn').onclick=()=>doImport($('#impText').value,/[①-⑳]/.test($('#impText').value));
+/* ---------- スクショ・PDF読み取り ---------- */
+const loadJS=src=>new Promise((res,rej)=>{if(document.querySelector('script[src="'+src+'"]'))return res();const e=document.createElement('script');e.src=src;e.onload=res;e.onerror=()=>rej(new Error('load'));document.head.appendChild(e)});
+let ocrWorker=null;
+async function ocrImage(file,label){
+  await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+  if(!ocrWorker){toast('文字認識の準備中…（初回は少し時間がかかります）');ocrWorker=await Tesseract.createWorker('jpn',1,{langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn/4.0.0',logger:m=>{if(m.status==='recognizing text')$('#st').textContent=label+' '+Math.round(m.progress*100)+'%'}})}
+  const r=await ocrWorker.recognize(file);return r.data.text;
+}
+async function pdfText(file){
+  await loadJS('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true}).promise;
+  let out='';for(let i=1;i<=doc.numPages;i++){const tc=await (await doc.getPage(i)).getTextContent();for(const it of tc.items)out+=it.str+(it.hasEOL?'\n':'');out+='\n'}
+  if(out.replace(/\s/g,'').length<20)throw new Error('notext');return out;
+}
+async function filesToText(files){let txt='',ocr=false;let i=0;
+  for(const f of files){i++;const lab='読み取り中 '+i+'/'+files.length;$('#st').textContent=lab;
+    if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){try{txt+=await pdfText(f)+'\n'}catch(e){toast('このPDFから文字を取り出せませんでした')}}
+    else{txt+=await ocrImage(f,lab)+'\n';ocr=true}}
+  $('#st').textContent='この端末に保存';return {txt,ocr}}
+$('#impFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  try{const {txt,ocr}=await filesToText(files);const n=doImport(txt,ocr);if(!n){$('#impText').value=prepText(txt).join('\n');$('#imp').open=true;$('#impMsg').textContent='公演を読み取れませんでした。読み取った文字を下に入れたので、直して「取り込む」を押してください。'}else if(ocr)$('#impMsg').textContent+='（画像から読み取ったので、出演メンバーに誤りがないか確認してください）'}
+  catch(err){$('#st').textContent='この端末に保存';toast('読み取りに失敗しました。通信状況を確認してください')}};
+function parseTicket(text){
+  const flat=prepText(text).join('').replace(/\s/g,'');const ff=fold(flat);
+  let date='',m=flat.match(/(20\d\d)年(\d{1,2})月(\d{1,2})日/);
+  if(m)date=m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+  else if((m=flat.match(/(\d{1,2})月(\d{1,2})日/))){let y=guessYear(+m[1]);const d=y+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');date=d>today()?(y-1)+d.slice(4):d}
+  const tm=flat.match(/(\d{1,2}:\d{2})開演/)||flat.match(/(\d{1,2}:\d{2})/);const time=tm?tm[1].padStart(5,'0'):'';
+  const sm=flat.match(/(研究生|チーム[A-Z48]+|ひまわり組)?[「『`'"]([^」』]{1,20})[」』](リバイバル)?(公演)?/);const pk=presetOf(flat);
+  const area=ff.slice(Math.max(0,ff.lastIndexOf('出演者')));const found=[];
+  for(const n of allNames()){const fn=fold(n);if(ff.includes(fn)){found.push(n);continue}
+    if(fn.length<3)continue;for(let i=0;i+fn.length<=area.length;i++){let d=0;for(let j=0;j<fn.length&&d<2;j++)if(area[i+j]!==fn[j])d++;if(d===0||(d<=1&&fn.length>=4)){found.push(n);break}}}
+  const bm=flat.match(/([^\s「」・、()0-9:]{2,8})生誕祭/);const bday=bm?fixName(bm[1],true):'';
+  return {bday,date,time,showKey:pk||(sm?keyFromName('「'+sm[2]+'」'+(sm[3]||'')+'公演'):''),members:found};
+}
+$('#recFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const {txt}=await filesToText([f]);const t=parseTicket(txt);
+    if(!t.date){toast('日付を読み取れませんでした。手入力で記録してください');openRec(null,null);return}
+    const p=(S.sched[t.date]||[]).find(x=>!t.time||x.time===t.time)||((S.sched[t.date]||[]).length===1?S.sched[t.date][0]:null);
+    openRec(null,p?p.id:null,p?null:t);toast('読み取った内容を確認して保存してください')}
+  catch(err){$('#st').textContent='この端末に保存';toast('読み取りに失敗しました')}};
+
+/* ---------- ポジション判別 ---------- */
+function solve(members,show){
+  const P=show.positions||[];if(!P.length)return null;
+  const cap=show.cap||{};
+  const known=members.filter(m=>(cap[m]||[]).some(p=>P.includes(p)));
+  const unknown=members.filter(m=>!known.includes(m));
+  const opts=Object.fromEntries(known.map(m=>[m,cap[m].filter(p=>P.includes(p))]));
+  const order=[...known].sort((a,b)=>opts[a].length-opts[b].length);
+  const rk=(m,p)=>{const r=(show.rank||{})[p];const i=r?r.indexOf(m):-1;return i>=0?i:(m===p?0:3)};
+  let best=-1,bs=1e9,sols=[];const used=new Set();const cur={};let steps=0;const LIM=400000;
+  (function bt(i,k,sc){if(++steps>LIM)return;if(k+(order.length-i)<best)return;
+    if(i===order.length){if(k>best||(k===best&&sc<bs)){best=k;bs=sc;sols=[]}if(k===best&&sc===bs&&sols.length<3000)sols.push({...cur});return}
+    const m=order[i];for(const p of opts[m]){if(used.has(p))continue;used.add(p);cur[m]=p;bt(i+1,k+1,sc+rk(m,p));used.delete(p);delete cur[m]}
+    cur[m]=null;bt(i+1,k,sc);delete cur[m]})(0,0,0);
+  const poss=Object.fromEntries(known.map(m=>[m,new Set()]));
+  sols.forEach(so=>{for(const m of known)poss[m].add(so[m]||null)});
+  return {n:sols.length,poss,unknown,known,P,cut:steps>LIM};
+}
+function posHTML(p){
+  const sh=shows()[p.showKey];
+  if(!sh||!(sh.positions||[]).length)return '<p class="mut">この公演はポジションの対象外です。</p>';
+  const r=solve(p.members.map(canon),sh);
+  const byPos={};const amb=[];const outside=[...r.unknown];
+  for(const m of r.known){const a=[...r.poss[m]];if(a.length===1&&a[0])byPos[a[0]]=m;else if(a.length===1)outside.push(m);else amb.push([m,a])}
+  const fav=new Set(S.meta.favs);const chip=m=>'<span class="chip'+(fav.has(m)?' fav':'')+'">'+esc(m)+'</span>';
+  const rows=r.P.map(pp=>{const m=byPos[pp];const cand=amb.filter(([,a])=>a.includes(pp)).map(([x])=>x);
+    return '<tr><td>'+esc(pp)+'ポジ</td><td>'+(m?chip(m):cand.length?'<span class="amb">候補：'+cand.map(esc).join(' / ')+'</span>':'<span class="amb">出演なし</span>')+'</td></tr>'}).join('');
+  return '<table>'+rows+'</table>'+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
+}
+/* ---------- 予定 ---------- */
+function allPerfs(){return Object.keys(S.sched).sort().flatMap(d=>S.sched[d])}
+function allMembers(){const s=new Set();allPerfs().forEach(p=>p.members.forEach(m=>s.add(m)));Object.values(shows()).forEach(x=>Object.keys(x.cap||{}).forEach(m=>s.add(m)));return [...s].sort((a,b)=>a.localeCompare(b,'ja'))}
+function findPerf(id){const d=id.split('_')[0];return (S.sched[d]||[]).find(p=>p.id===id)}
+const openPos=new Set();let selM='';
+function renderSched(){
+  const fav=new Set(S.meta.favs);
+  $('#favChips').innerHTML=S.meta.favs.length?S.meta.favs.map(m=>'<button class="chip fav" data-unfav="'+esc(m)+'">'+esc(m)+' ×</button>').join(''):'<span class="mut">下の「メンバーを選ぶ」から推しメンをタップ</span>';
+  const inR=new Set(ROSTER.flatMap(g=>g[1]));const others=allMembers().filter(m=>!inR.has(m)&&!/^(全メンバー|研究生)$/.test(m));
+  const groups=ROSTER;
+  $('#pickBody').innerHTML='<div class="pick">'+groups.map(([g,ms])=>'<h4>'+esc(g)+'</h4>'+ms.map(m=>'<button class="chip'+(fav.has(m)?' fav':'')+'" data-pick="'+esc(m)+'" aria-pressed="'+fav.has(m)+'">'+esc(m)+'</button>').join('')).join('')+'</div>'+(S.meta.favs.length?'<button class="btn sm sub" id="favClear" style="margin-top:10px">選択をすべて外す</button>':'');
+  $('#favMode').value=S.meta.mode||'any';$('#showPast').checked=!!S.meta.past;
+  const t=today();
+  let L=allPerfs().filter(p=>S.meta.past||p.date>=t);
+  const mode=S.meta.mode||'any';
+  if(fav.size&&mode!=='off')L=L.filter(p=>isAll(p.members)||(mode==='all'?[...fav].every(m=>p.members.includes(m)):p.members.some(m=>fav.has(m))));
+  $('#favNote').textContent=fav.size&&mode!=='off'?L.length+'公演':'';
+  const cnt={};L.forEach(p=>{const m=p.date.slice(0,7);cnt[m]=(cnt[m]||0)+1});const months=Object.keys(cnt).sort();
+  const cur=t.slice(0,7);
+  if(!months.includes(selM))selM=months.includes(cur)?cur:(months.find(m=>m>=cur)||months[months.length-1]||'');
+  $('#mbar').hidden=!months.length;
+  $('#mList').innerHTML=months.map(m=>'<button data-m="'+m+'" class="'+(m===selM?'on':'')+'">'+(m.slice(0,4)!==cur.slice(0,4)?m.slice(0,4)+'年':'')+(+m.slice(5))+'月<small>'+cnt[m]+'</small></button>').join('');
+  $('#mPrev').disabled=months.indexOf(selM)<=0;$('#mNext').disabled=months.indexOf(selM)>=months.length-1;
+  setTimeout(()=>{const b=$('#mList .on'),ms=$('#mList');if(b)ms.scrollLeft=b.offsetLeft-ms.offsetLeft-(ms.clientWidth-b.offsetWidth)/2},0);
+  L=L.filter(p=>p.date.startsWith(selM));
+  if(!allPerfs().length){$('#schedList').innerHTML='<div class="card"><p>まだ公演がありません。上の「ブログを取り込む」にスケジュール記事を貼り付けてください。</p></div>';return}
+  if(!L.length){$('#schedList').innerHTML='<div class="card"><p class="mut">条件に合う公演はありません。</p></div>';return}
+  $('#schedList').innerHTML=L.map(p=>{
+    const dl=dLabel(p.date);const myApps=appsOf(p.id);const st=myApps.some(a=>isWin(a.status))?'当選':'';const sh=shows()[p.showKey];
+    const att=Object.values(S.recs).some(r=>r.perfId===p.id);
+    return '<article class="card perf'+(p.date<t?' past':'')+'"><div class="d">'+dl.md+'<small>('+dl.wd+') '+esc(p.time||'')+'</small></div><div>'
+    +'<h3>'+esc(sh?sh.name:p.show)+'</h3>'
+    +(p.tags.length?'<div>'+p.tags.map(x=>'<span class="chip tag">'+esc(x)+'</span>').join('')+'</div>':'')
+    +(p.notes.length?'<div class="mut">'+p.notes.map(esc).join('<br>')+'</div>':'')
+    +'<div style="margin:6px 0">'+p.members.map(m=>'<span class="chip'+(fav.has(m)?' fav':'')+'">'+esc(m)+'</span>').join('')+'</div>'
+    +myApps.map(a=>'<div class="row" style="margin-bottom:6px"><span class="mut" style="min-width:6em">'+esc(a.frame||'枠未選択')+'</span>'+seg(a.id,a.status)+(a.ticket?'<span class="mut">チケット '+esc(a.ticket)+'</span>':'')+'</div>').join('')
+    +(att?'<div class="mut">観覧済み</div>':'')+'<div class="row">'
+    +'<button class="btn sm" data-addapp="'+esc(p.id)+'">'+(myApps.length?'別の枠で応募':'応募する')+'</button>'
+    +(PRESETS[p.showKey]?'<button class="btn sm sub" data-pos="'+esc(p.id)+'">ポジション</button>':'')
+    +'<button class="btn sm sub" data-rec="'+esc(p.id)+'">記録する</button>'
+    +(isWin(st)&&downloads?'<button class="btn sm sub" data-ics="'+esc(p.id)+'">カレンダーへ</button>':'')
+    +'<button class="btn sm sub" data-edit="'+esc(p.id)+'">編集</button></div>'
+    +'<div class="pos"'+(openPos.has(p.id)?'':' hidden')+' data-posbox="'+esc(p.id)+'">'+(openPos.has(p.id)?posHTML(p):'')+'</div></div></article>'}).join('');
+}
+$('#pickBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='favClear'){S.meta.favs=[];saveMeta();render();return}const m=b.dataset.pick;if(m==null)return;S.meta.favs=S.meta.favs.includes(m)?S.meta.favs.filter(x=>x!==m):[...S.meta.favs,m];saveMeta();render()};
+$('#mList').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;selM=b.dataset.m;renderSched();window.scrollTo({top:$('#mbar').offsetTop-4})};
+const stepM=d=>{const ms=[...document.querySelectorAll('#mList [data-m]')].map(b=>b.dataset.m);const i=ms.indexOf(selM)+d;if(ms[i]){selM=ms[i];renderSched()}};
+$('#mPrev').onclick=()=>stepM(-1);$('#mNext').onclick=()=>stepM(1);
+$('#favMode').onchange=e=>{S.meta.mode=e.target.value;saveMeta();render()};
+$('#showPast').onchange=e=>{S.meta.past=e.target.checked;saveMeta();render()};
+$('#favChips').onclick=e=>{const m=e.target.dataset.unfav;if(m==null)return;S.meta.favs=S.meta.favs.filter(x=>x!==m);saveMeta();render()};
+function setStatus(id,st){const a={...app(id)};a.status=a.status===st?'':st;
+  if(!a.status&&!a.ticket&&!a.memo&&!a.frame)delete S.apps[id];else S.apps[id]=a;
+  saveApps();render();if(isWin(a.status)&&!a.ticket)openApp(id)}
+document.addEventListener('click',e=>{const b=e.target.closest('.seg button[data-id]');if(!b)return;setStatus(b.dataset.id,b.dataset.s)});
+$('#schedList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pos){const box=document.querySelector('[data-posbox="'+CSS.escape(b.dataset.pos)+'"]');box.hidden=!box.hidden;if(!box.hidden){openPos.add(b.dataset.pos);box.innerHTML=posHTML(findPerf(b.dataset.pos))}else openPos.delete(b.dataset.pos)}
+  if(b.dataset.rec)openRec(null,b.dataset.rec);
+  if(b.dataset.addapp)openApp(null,b.dataset.addapp);
+  if(b.dataset.ics)saveIcs(findPerf(b.dataset.ics));
+  if(b.dataset.edit)openEdit(b.dataset.edit);
+});
+function saveIcs(p){
+  const [y,m,d]=p.date.split('-').map(Number);const [hh,mm]=(p.time||'18:00').split(':').map(Number);
+  const st=new Date(Date.UTC(y,m-1,d,hh-9,mm));const en=new Date(st.getTime()+2*3600e3);
+  const f=x=>x.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const sh=shows()[p.showKey];
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//gekijo-note//JA','BEGIN:VEVENT','UID:'+p.id+'@gekijo-note','DTSTAMP:'+f(new Date()),'DTSTART:'+f(st),'DTEND:'+f(en),'SUMMARY:AKB48 '+(sh?sh.name:p.show).replace(/[,;\\]/g,' '),'LOCATION:AKB48劇場','DESCRIPTION:'+p.members.join('・'),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  saveFile('akb48-'+p.date+'.ics',ics,'text/calendar');
+}
+function openEdit(id){
+  const p=findPerf(id);const L=shows();
+  sheet('<h2 style="font-size:22px">公演を編集</h2>'
+  +'<div class="f"><label>演目</label><select id="eShow">'+Object.entries(L).map(([k,s])=>'<option value="'+esc(k)+'"'+(k===p.showKey?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></div>'
+  +'<div class="f"><label>開演時間</label><input id="eTime" value="'+esc(p.time)+'" placeholder="18:00"></div>'
+  +'<div class="f"><label>出演メンバー（・区切り）</label><textarea id="eMem">'+esc(p.members.join('・'))+'</textarea></div>'
+  +'<div class="f"><label>メモ・特記事項（1行ずつ）</label><textarea id="eNote">'+esc(p.notes.join('\n'))+'</textarea></div>'
+  +'<div class="row"><button class="btn" id="eSave">保存</button><button class="btn sub" id="eCancel">閉じる</button><button class="btn sub" id="eDel">この公演を削除</button></div>');
+  $('#eCancel').onclick=closeSheet;
+  $('#eDel').onclick=()=>{if(!$('#eDel').dataset.ok){$('#eDel').dataset.ok=1;$('#eDel').textContent='もう一度押すと削除';return}S.sched[p.date]=S.sched[p.date].filter(x=>x!==p);if(!S.sched[p.date].length)delete S.sched[p.date];saveMonth(p.date.slice(0,7));closeSheet();render()};
+  $('#eSave').onclick=()=>{p.showKey=$('#eShow').value;p.show=L[p.showKey].name;p.members=splitNames($('#eMem').value);p.notes=$('#eNote').value.split('\n').map(s=>s.trim()).filter(Boolean);p.tags=tagsOf(p.show+' '+p.notes.join(' '));const t=$('#eTime').value.trim();if(t!==p.time){const old=p.id;p.time=t;p.id=p.date+'_'+(t||'--');let ch=0;for(const k of Object.keys(S.apps)){const a=app(k);if(k===old||pidOf(k,a)===old){const na={...a,perfId:p.id};if(k===old){delete S.apps[k];S.apps[newKey()]=na}else S.apps[k]=na;ch=1}}if(ch)saveApps()}saveMonth(p.date.slice(0,7));closeSheet();render()};
+}
+
+/* ---------- 座席マップ ---------- */
+const ROWS={1:[[4,9,94,182],[13,20,261,379],[24,30,435,538]],2:[[4,9,94,182],[11,21,239,400],[24,30,435,538]],3:[[4,9,94,182],[11,22,231,408]],4:[[2,9,68,186],[10,23,216,423],[25,29,453,527]],5:[[1,9,53,186],[10,23,216,423],[25,29,453,527]],6:[[1,9,53,186],[10,23,216,423],[25,29,453,527]],7:[[1,9,53,186],[25,29,453,527]]};
+const RTOP={1:281,2:314,3:347,4:379,5:412,6:445,7:478};
+const STAND={A:[55,497,132,46],B:[216,466,208,34],C:[455,500,70,22],D:[62,575,102,35],E:[430,541,94,25]};
+const AREAS=[...Object.entries(STAND).map(([k,v])=>['立見'+k,'立見エリア'+k,...v]),['お立ち台','お立ち台',62,618,102,26],['救済席','救済席',566,340,46,24]];
+function seatSVG(sel,counts){
+  const max=counts?Math.max(1,...Object.values(counts)):1;
+  const on=id=>counts?(counts[id]||0)>0:id===sel;
+  const fill=id=>{if(counts){const c=counts[id]||0;return c?'fill="var(--pink)" fill-opacity="'+(0.25+0.75*c/max).toFixed(2)+'"':'fill="var(--card)"'}return id===sel?'fill="var(--pink)"':'fill="var(--card)"'};
+  const tc=id=>(counts?(counts[id]||0)/max>0.5:id===sel)?'#fff':'var(--ink)';
+  let g='<rect x="28" y="50" width="584" height="160" fill="var(--pk3)"/>'
+   +'<rect x="28" y="50" width="64" height="148" fill="var(--ink)"/><rect x="548" y="50" width="64" height="148" fill="var(--ink)"/>'
+   +'<text x="60" y="118" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">下手</text><text x="60" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">袖</text>'
+   +'<text x="580" y="118" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">上手</text><text x="580" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">袖</text>'
+   +'<rect x="100" y="52" width="440" height="4" fill="var(--sky)"/><rect x="40" y="198" width="40" height="3" fill="var(--sky)"/><rect x="560" y="198" width="40" height="3" fill="var(--sky)"/>'
+   +'<rect x="120" y="76" width="400" height="122" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="120" y1="116" x2="520" y2="116" stroke="var(--ink)" stroke-width="1.2"/><line x1="220" y1="76" x2="220" y2="198" stroke="var(--ink)" stroke-width="1.2"/><line x1="420" y1="76" x2="420" y2="198" stroke="var(--ink)" stroke-width="1.2"/>'
+   +'<text x="320" y="92" font-size="11" text-anchor="middle" fill="var(--pink)">せり</text><text x="320" y="152" font-size="18" font-weight="700" text-anchor="middle" fill="var(--pink)">ステージ</text>'
+   +'<path d="M28 210 L28 560 M612 210 L612 340" stroke="var(--line)" stroke-width="2" fill="none"/>';
+  const box=(x,y,t)=>'<rect x="'+x+'" y="'+y+'" width="16" height="16" fill="var(--ink)"/><text x="'+(x+8)+'" y="'+(y+12)+'" font-size="10" font-weight="700" text-anchor="middle" fill="var(--bg)">'+t+'</text>';
+  [7,6,5,4,3,2,1,0,1,2,3,4,5,6,7].forEach((n,i)=>{g+=box(102+30*i,58,n)+box(102+30*i,216,n)});
+  [[8,85,242],[9,57,257],[10,57,286],[11,57,315],[12,49,345],[8,538,242],[9,568,257],[10,568,286],[11,579,314]].forEach(([n,x,y])=>g+=box(x,y,n));
+  g+='<text x="40" y="250" font-size="8" fill="var(--pink)">下手花道</text><text x="586" y="250" font-size="8" fill="var(--pink)">上手花道</text>';
+  for(const r in ROWS){const y=RTOP[r];
+    g+='<text x="'+(r<=1?222:r<=3?(r==2?190:212):200)+'" y="'+(y+13)+'" font-size="9" fill="var(--pink)">'+r+'列</text>';
+    for(const [a,b,x0,x1] of ROWS[r]){const pw=(x1-x0)/(b-a+1);for(let n=a;n<=b;n++){const id=r+'-'+n,x=x0+(n-a)*pw;
+      g+='<g class="seat" data-seat="'+id+'"><rect x="'+x.toFixed(1)+'" y="'+y+'" width="'+(pw).toFixed(1)+'" height="18" '+fill(id)+' stroke="var(--ink)" stroke-width=".8"/><text x="'+(x+pw/2).toFixed(1)+'" y="'+(y+13)+'" font-size="'+(n>=10?8.5:10)+'" text-anchor="middle" fill="'+tc(id)+'" pointer-events="none">'+n+'</text></g>'}}}
+  const pil=x=>'<rect x="'+x+'" y="300" width="29" height="32" fill="var(--ink)" stroke="var(--sky)" stroke-width="2"/><text x="'+(x+14.5)+'" y="321" font-size="12" font-weight="700" text-anchor="middle" fill="var(--bg)">柱</text>';
+  g+=pil(207)+pil(403);
+  for(const [id,lab,x,y,w,h] of AREAS){
+    g+='<g class="seat" data-seat="'+id+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" '+fill(id)+' stroke="var(--line)"/><text x="'+(x+w/2)+'" y="'+(y+h/2+4)+'" font-size="10" text-anchor="middle" fill="'+(on(id)&&(!counts||(counts[id]||0)/max>0.5)?'#fff':'var(--pink)')+'" pointer-events="none">'+lab+(counts&&counts[id]?' ('+counts[id]+')':'')+'</text></g>'}
+  return '<svg viewBox="20 40 604 616" xmlns="http://www.w3.org/2000/svg" font-family="Zen Kaku Gothic New,sans-serif">'+g+'</svg>';
+}
+const seatName=id=>!id?'未選択':!/^\d+-\d+$/.test(id)?id:id.split('-')[0]+'列'+id.split('-')[1]+'番';
+
+/* ---------- 記録 ---------- */
+function sheet(h){$('#sheetIn').innerHTML=h;$('#sheet').classList.add('on');$('#sheet').scrollTop=0}
+function closeSheet(){$('#sheet').classList.remove('on');$('#sheetIn').innerHTML=''}
+function openRec(recId,perfId,preset){
+  const r=recId?JSON.parse(JSON.stringify(S.recs[recId])):{id:'rec-'+Date.now().toString(36),perfId:perfId||'',seat:'',order:'',songs:'',under:'',memo:'',photos:[]};
+  if(!recId&&!perfId&&preset)Object.assign(r,{date:preset.date,time:preset.time,showKey:preset.showKey,members:preset.members||[],bday:preset.bday||''});
+  if(!recId&&perfId){const p=findPerf(perfId);{const bt=(p.tags||[]).find(x=>/生誕祭/.test(x));if(bt)r.bday=fixName(bt.replace(/生誕祭.*$/,''))}Object.assign(r,{date:p.date,time:p.time,showKey:p.showKey,members:p.members,ticket:(appsOf(perfId).find(a=>isWin(a.status)&&a.ticket)||{}).ticket||''});const wa=appsOf(perfId).find(a=>isWin(a.status));if(wa){r.frame=wa.frame||'';r.kind=wa.status==='お見送り'?'お見送り':'入場'}}
+  const t=today();const perfs=allPerfs().filter(p=>p.date<=t||p.id===r.perfId).reverse();
+  sheet('<h2 style="font-size:22px">'+(recId?'記録を編集':'観覧記録を追加')+'</h2>'
+  +'<div class="f"><label>公演</label><select id="rPerf"><option value="">（一覧にない公演を手入力）</option>'+perfs.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===r.perfId?' selected':'')+'>'+esc(dLabel(p.date).md+' '+(p.time||'')+' '+(shows()[p.showKey]?.name||p.show))+'</option>').join('')+'</select></div>'
+  +'<div id="rManual" class="row"'+(r.perfId?' hidden':'')+'><input type="date" id="rDate" value="'+esc(r.date||t)+'" style="flex:1 1 140px"><input id="rTime" placeholder="18:00" value="'+esc(r.time||'')+'" style="flex:0 1 90px">'+showField('rShow',r.showKey)+'<textarea id="rMem" placeholder="出演メンバー（・区切り）" style="flex:1 1 100%;min-height:70px">'+esc((r.members||[]).join('・'))+'</textarea></div>'
+  +'<div class="f"><label>当選の種類</label><div class="seg" id="rKind">'+['入場','お見送り'].map(k=>'<button type="button" data-k="'+k+'" class="'+((r.kind||'入場')===k?'on':'')+'" '+(k==='入場'?'data-s="当選"':'data-s="お見送り"')+'>'+(k==='お見送り'?'お見送り（ロビー）':'入場')+'</button>').join('')+'</div></div>'
+  +'<p class="mut" id="rLobbyNote" hidden>お見送り当選から劇場に入れたときは、座席と入場順も記録できます。ロビーで観た場合は空欄のままで大丈夫です。</p>'
+  +'<div class="f"><label>応募枠</label><select id="rFrame"><option value="">（未選択）</option>'+FRAMES.map(o=>'<option value="'+esc(o)+'"'+(o===r.frame?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></div>'
+  +'<div class="f"><label>生誕祭（誰の生誕祭か・任意）</label><input id="rBday" list="rBdayL" value="'+esc(r.bday||'')+'" placeholder="メンバー名"><datalist id="rBdayL">'+(r.members||[]).map(m=>'<option value="'+esc(m)+'">').join('')+'</datalist></div>'
+  +'<div class="f"><label>チケット番号</label><input id="rTicket" value="'+esc(r.ticket||'')+'" placeholder="例：A123"></div>'
+  +'<div class="f"><label>ビンゴ抽選の入場順</label><select id="rOrder"><option value="">（未入力・お見送りなど）</option>'+Array.from({length:24},(_,i)=>'<option value="'+(i+1)+'"'+(String(r.order)===String(i+1)?' selected':'')+'>'+(i+1)+'順</option>').join('')+'</select></div>'
+  +'<div class="f"><label>座った席：<span id="rSeatName">'+seatName(r.seat)+'</span></label><div class="seatwrap" id="rMap">'+seatSVG(r.seat)+'</div><p class="mut">席をタップ（横にスクロールできます）</p></div>'
+  +'<div class="f"><label>感想メモ</label><textarea id="rMemo">'+esc(r.memo)+'</textarea></div>'
+  +(assets?'<div class="f"><label>写真</label><input type="file" id="rPhoto" accept="image/*" multiple><div class="photos" id="rPhotos" style="margin-top:8px"></div></div>':'')
+  +'<div class="row"><button class="btn" id="rSave">保存</button><button class="btn sub" id="rCancel">閉じる</button>'+(recId?'<button class="btn sub" id="rDel">削除</button>':'')+'</div>');
+  const drawPh=()=>{const e=$('#rPhotos');if(e)e.innerHTML=r.photos.map((p,i)=>'<div><img data-ph="'+esc(p.id)+'" alt="写真"><button class="btn sm sub" data-rm="'+i+'" style="width:100%;margin-top:4px">外す</button></div>').join('');hydrate(e)};drawPh();
+  $('#rPerf').onchange=e=>{$('#rManual').hidden=!!e.target.value};
+  $('#rMap').onclick=e=>{const g=e.target.closest('[data-seat]');if(!g)return;r.seat=r.seat===g.dataset.seat?'':g.dataset.seat;$('#rMap').innerHTML=seatSVG(r.seat);$('#rSeatName').textContent=seatName(r.seat)};
+  if($('#rPhoto'))$('#rPhoto').onchange=async e=>{for(const f of e.target.files){try{const b=await shrink(f);const id='ph-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await IDB.put(id,b);r.photos.push({id});drawPh()}catch(err){toast('写真を保存できませんでした')}}e.target.value=''};
+  if($('#rPhotos'))$('#rPhotos').onclick=e=>{const i=e.target.dataset.rm;if(i==null)return;r.photos.splice(+i,1);drawPh()};
+  $('#rCancel').onclick=closeSheet;
+  if($('#rDel'))$('#rDel').onclick=()=>{if(!$('#rDel').dataset.ok){$('#rDel').dataset.ok=1;$('#rDel').textContent='もう一度押すと削除';return}(S.recs[r.id]?.photos||[]).forEach(p=>IDB.del(p.id).catch(()=>{}));delete S.recs[r.id];unpersist(r.id);closeSheet();render()};
+  const kindUI=()=>{const lobby=(r.kind||'入場')==='お見送り';document.querySelectorAll('#rKind button').forEach(b=>b.classList.toggle('on',b.dataset.k===(r.kind||'入場')));$('#rLobbyNote').hidden=!lobby};kindUI();
+  $('#rKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;r.kind=b.dataset.k;kindUI()};
+  $('#rSave').onclick=()=>{
+    r.perfId=$('#rPerf').value;
+    if(r.perfId){const p=findPerf(r.perfId);Object.assign(r,{date:p.date,time:p.time,showKey:p.showKey,members:p.members})}
+    else{r.date=$('#rDate').value;r.time=$('#rTime').value.trim();r.showKey=keyFromName($('#rShow').value);r.members=splitNames($('#rMem').value)}
+    r.ticket=$('#rTicket').value.trim();r.bday=norm($('#rBday').value).replace(/生誕祭$/,'');if(r.bday)r.bday=fixName(r.bday);{const known=new Set(allNames());const add=[...(r.members||[]),r.bday].filter(m=>m&&!known.has(m)&&m.length<=10&&!/全メンバー|全員/.test(m));if(add.length){S.meta.extra=[...new Set([...(S.meta.extra||[]),...add])];CANON=null;saveMeta()}}r.order=$('#rOrder').value;r.memo=$('#rMemo').value;r.frame=$('#rFrame').value;r.kind=r.kind||'入場';
+    if(r.perfId){const mine=appsOf(r.perfId);if(!mine.some(a=>isWin(a.status))){const pend=mine.find(a=>a.status==='応募中'&&(!r.frame||!a.frame||a.frame===r.frame));if(pend){S.apps[pend.id]={...app(pend.id),status:r.kind==='お見送り'?'お見送り':'当選',frame:pend.frame||r.frame,ticket:app(pend.id).ticket||r.ticket};saveApps()}}}
+    S.recs[r.id]=r;persist(r.id,r);closeSheet();toast('保存しました');render();
+  };
+}
+$('#newRec').onclick=()=>openRec(null,null);
+function renderRecs(){
+  const L=Object.values(S.recs).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  if(!L.length){$('#recList').innerHTML='<div class="card"><p>まだ記録がありません。「予定」の公演から「記録する」を押すか、右上の「記録を追加」から始めてください。</p></div>';return}
+  $('#recList').innerHTML=L.map(r=>{const dl=dLabel(r.date);const sh=shows()[r.showKey];
+    return '<article class="card rec ticket"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(r.time||'')+'</div><h3>'+esc(sh?sh.name:'公演')+'</h3>'+(r.bday?'<span class="chip tag">'+esc(r.bday)+'生誕祭</span>':'')
+    +'<div>'+(r.kind==='お見送り'?(r.seat?seatName(r.seat)+'（お見送り当選から入場）':'お見送り（ロビー）'):seatName(r.seat))+(r.frame?'<span class="mut">　'+esc(r.frame)+'</span>':'')+(r.ticket?'<span class="mut">　チケット '+esc(r.ticket)+'</span>':'')+'</div>'
+    +(r.memo?'<p style="margin:6px 0;white-space:pre-wrap">'+esc(r.memo)+'</p>':'')
+    +(r.photos&&r.photos.length?'<div class="photos">'+r.photos.map(p=>'<img data-ph="'+esc(p.id)+'" alt="写真">').join('')+'</div>':'')
+    +'<button class="btn sm sub" data-open="'+esc(r.id)+'" style="margin-top:8px">開く</button></div>'
+    +'<div class="big">'+(r.order?r.order+'<small style="font-size:12px;display:block;color:var(--mut)">順</small>':'')+'</div></article>'}).join('');
+}
+$('#recList').onclick=e=>{const id=e.target.dataset.open;if(id)openRec(id)};
+
+/* ---------- 応募 ---------- */
+function appList(){return realApps().concat(virtualApps())}
+function virtualApps(){return Object.values(S.recs).filter(r=>r.date&&!(r.perfId&&appsOf(r.perfId).some(a=>isWin(a.status)))).map(r=>({id:'v-'+r.id,rec:r.id,virtual:true,status:r.kind==='お見送り'?'お見送り':'当選',frame:r.frame||'',ticket:r.ticket||'',date:r.date,time:r.time,showKey:r.showKey,members:r.members||[],perfId:r.perfId||''}))}
+function realApps(){return Object.entries(S.apps).map(([id,v])=>{const a=typeof v==='string'?{status:v}:{...v};const pid=pidOf(id,a);const p=pid&&findPerf(pid);if(p)Object.assign(a,{perfId:pid,date:p.date,time:p.time,showKey:p.showKey,members:p.members});a.id=id;return a}).filter(a=>a.date)}
+const showNames=()=>[...new Set([...Object.values(shows()).map(x=>x.name),...Object.values(S.recs).map(r=>shows()[r.showKey]?.name).filter(Boolean)])];
+const showField=(id,key)=>'<input id="'+id+'" list="'+id+'L" value="'+esc(key&&shows()[key]?shows()[key].name:'')+'" placeholder="公演名（例：「RESET」公演）" style="flex:1 1 200px"><datalist id="'+id+'L">'+showNames().map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>';
+function keyFromName(v){v=normShowName(v);if(!v)return '';const L=shows();for(const [k,x] of Object.entries(L))if(x.name===v)return k;findShow.added=false;const k=findShow(v);if(findShow.added)saveShows();return k}
+const perfLabel=p=>dLabel(p.date).md+' '+(p.time||'')+' '+(shows()[p.showKey]?.name||p.show);
+function openApp(id,perfId){
+  const a=id?{...app(id)}:{status:'応募中'};const t=today();const perfs=allPerfs().slice().reverse();
+  const pid=perfId||pidOf(id,a);const fp=pid&&findPerf(pid);
+  const used=k=>appsOf(k).filter(x=>x.id!==id).map(x=>x.frame);
+  const frameOpts=k=>'<option value="">（未選択）</option>'+FRAMES.map(o=>{const u=k&&used(k).includes(o);return '<option value="'+esc(o)+'"'+(o===a.frame?' selected':'')+(u?' disabled':'')+'>'+esc(o)+(u?'（応募済み）':'')+'</option>'}).join('');
+  sheet('<h2 style="font-size:22px">'+(id?'応募を編集':'応募を追加')+'</h2>'
+  +(fp?'<p><strong>'+esc(perfLabel(fp))+'</strong></p>':
+   '<div class="f"><label>公演</label><select id="aPerf"><option value="">（一覧にない公演を手入力）</option>'+perfs.map(p=>'<option value="'+esc(p.id)+'">'+esc(perfLabel(p))+'</option>').join('')+'</select></div>'
+   +'<div id="aManual" class="row"><input type="date" id="aDate" value="'+esc(a.date||t)+'" style="flex:1 1 140px"><input id="aTime" placeholder="18:00" value="'+esc(a.time||'')+'" style="flex:0 1 90px">'+showField('aShow',a.showKey)+'</div>')
+  +'<div class="f"><label>応募枠</label><select id="aFrame">'+frameOpts(pid)+'</select></div>'
+  +'<div class="f"><label>結果</label><select id="aSt">'+STS.map(o=>'<option value="'+o+'"'+(o===a.status?' selected':'')+'>'+(o==='お見送り'?'お見送り当選（ロビー）':o)+'</option>').join('')+'</select></div>'
+  +'<div class="f"><label>チケット番号</label><input id="aTicket" value="'+esc(a.ticket||'')+'" placeholder="当選したら入力"></div>'
+  +'<div class="f"><label>メモ</label><input id="aMemo" value="'+esc(a.memo||'')+'" placeholder="同行者など"></div>'
+  +'<div class="row"><button class="btn" id="aSave">保存</button><button class="btn sub" id="aCancel">閉じる</button>'+(id?'<button class="btn sub" id="aDel">削除</button>':'')+'</div>');
+  if($('#aPerf'))$('#aPerf').onchange=e=>{$('#aManual').hidden=!!e.target.value;const cur=$('#aFrame').value;$('#aFrame').innerHTML=frameOpts(e.target.value);if(cur&&!(e.target.value&&used(e.target.value).includes(cur)))$('#aFrame').value=cur};
+  $('#aCancel').onclick=closeSheet;
+  if($('#aDel'))$('#aDel').onclick=()=>{if(!$('#aDel').dataset.ok){$('#aDel').dataset.ok=1;$('#aDel').textContent='もう一度押すと削除';return}delete S.apps[id];saveApps();closeSheet();render()};
+  $('#aSave').onclick=()=>{
+    const key=id||newKey();const sel=fp?pid:($('#aPerf')?$('#aPerf').value:'');
+    const fr=$('#aFrame').value;
+    if(sel&&fr&&used(sel).includes(fr)){toast('この公演の'+fr+'はもう記録されています');return}
+    if(sel){const p=findPerf(sel);Object.assign(a,{perfId:sel,date:p.date,time:p.time,showKey:p.showKey,members:p.members})}
+    else if(!fp){Object.assign(a,{perfId:'',date:$('#aDate').value,time:$('#aTime').value.trim(),showKey:keyFromName($('#aShow').value),members:[]})}
+    a.status=$('#aSt').value;a.frame=fr;a.ticket=$('#aTicket').value.trim();a.memo=$('#aMemo').value.trim();
+    S.apps[key]=a;saveApps();closeSheet();toast('保存しました');render();
+  };
+}
+$('#newApp').onclick=()=>openApp(null);
+const rate=(w,l)=>w+l?Math.round(w/(w+l)*100)+'%':'—';
+function renderApps(){
+  const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const w=L.filter(a=>a.status==='当選').length,o=L.filter(a=>a.status==='お見送り').length,l=L.filter(a=>a.status==='落選').length,p=L.filter(a=>a.status==='応募中').length;
+  $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o,l)+'</b>当選率（お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div></div>'
+   +(L.length?L.map(a=>{const dl=dLabel(a.date);return '<article class="card appi"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(a.time||'')+'</div><strong>'+esc(shows()[a.showKey]?.name||'公演')+'</strong>'
+     +(a.frame?'<div class="mut">'+esc(a.frame)+'</div>':'')+(a.ticket?'<div>チケット番号 <strong>'+esc(a.ticket)+'</strong></div>':'')+(a.memo?'<div class="mut">'+esc(a.memo)+'</div>':'')
+     +(a.virtual?'<div style="margin-top:6px"><span class="chip tag">'+(a.status==='お見送り'?'お見送り当選':'当選')+'</span><span class="mut">観覧記録から</span></div></div><button class="btn sm sub" data-ropen="'+esc(a.rec)+'">記録を開く</button></article>'
+       :'<div style="margin-top:6px">'+seg(a.id,a.status)+'</div></div><button class="btn sm sub" data-aopen="'+esc(a.id)+'">編集</button></article>')}).join('')
+   :'<div class="card"><p>まだ応募がありません。「予定」の各公演の「応募する」ボタンか、「応募を追加」から記録できます。</p></div>');
+}
+$('#appBody').addEventListener('click',e=>{const id=e.target.dataset.aopen;if(id)openApp(id);const rid=e.target.dataset.ropen;if(rid)openRec(rid)});
+
+/* ---------- まとめ画像 ---------- */
+const AREA_ORDER=['下手ブロック','センターブロック','上手ブロック'];
+function areaOf(seat){const m=String(seat||'').match(/^\d+-(\d+)$/);if(m){const n=+m[1];return n<=9?'下手ブロック':n<=23?'センターブロック':'上手ブロック'}return {'立見A':'下手ブロック','立見D':'下手ブロック','立見B':'センターブロック','立見C':'上手ブロック','立見E':'上手ブロック'}[seat]||null}
+function areaStats(R){const o={};let tot=0,front=0;R.forEach(r=>{const a=areaOf(r.seat);if(!a)return;o[a]=(o[a]||0)+1;tot++;if(/^1-/.test(r.seat))front++});return {o,tot,front}}
+function showCounts(R){const o={};Object.keys(PRESETS).forEach(k=>o[shows()[k].name]=0);R.forEach(r=>{const n=shows()[r.showKey]?.name||'その他';o[n]=(o[n]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1]||(PRESETS[keyOfName(a[0])]?0:1)-(PRESETS[keyOfName(b[0])]?0:1))}
+const keyOfName=n=>Object.keys(shows()).find(k=>shows()[k].name===n);
+function yearsList(){return [...new Set(Object.values(S.recs).map(r=>(r.date||'').slice(0,4)).filter(Boolean))].sort().reverse()}
+function renderShareCtl(){const sel=$('#shYear');if(!sel)return;const cur=sel.value;sel.innerHTML='<option value="">これまで全部</option>'+yearsList().map(y=>'<option value="'+y+'">'+y+'年</option>').join('');sel.value=cur&&[...sel.options].some(o=>o.value===cur)?cur:''}
+const LIGHT={ink:'#2b0d1e',bg:'#ffffff',pk2:'#ffd9ea',pk3:'#fff0f6',pink:'#e4007f',line:'#f2cfe0',mut:'#86566e',sky:'#14b4e6',card:'#ffffff'};
+function svgImg(svg){return new Promise((res,rej)=>{svg=svg.replace(/var\(--(\w+)\)/g,(_,k)=>LIGHT[k]||'#000').replace('<svg ','<svg width="604" height="616" ');const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+async function makeShareImage(year){
+  const R=Object.values(S.recs).filter(r=>r.date&&(!year||r.date.startsWith(year)));
+  const AL=appList().filter(a=>!year||(a.date||'').startsWith(year));
+  const win=AL.filter(a=>isWin(a.status)).length,lose=AL.filter(a=>a.status==='落選').length;
+  const ords=R.map(r=>+r.order).filter(x=>x>0);
+  const seats={};R.forEach(r=>{if(r.seat)seats[r.seat]=(seats[r.seat]||0)+1});
+  const top=Object.entries(seats).sort((a,b)=>b[1]-a[1])[0];
+  const mc={};R.forEach(r=>(r.members||[]).forEach(m=>{if(!/全メンバー|全員/.test(m))mc[m]=(mc[m]||0)+1}));
+  const ml=Object.entries(mc).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const bd=R.filter(r=>r.bday).length;
+  const shc={};R.forEach(r=>{const n=shows()[r.showKey]?.name||'その他';shc[n]=(shc[n]||0)+1});const topShow=Object.entries(shc).sort((a,b)=>b[1]-a[1])[0];
+  try{await document.fonts.ready}catch(e){}
+  const AS=areaStats(R),SC=showCounts(R).filter(([n,c])=>c>0||PRESETS[keyOfName(n)]).slice(0,8);
+  const W=1080,H=1990+SC.length*58,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const F=(w,s)=>w+' '+s+'px "Zen Maru Gothic","Zen Kaku Gothic New","Hiragino Sans",sans-serif';
+  g.fillStyle='#fff6fa';g.fillRect(0,0,W,H);
+  g.fillStyle='#e4007f';g.fillRect(0,0,W,210);
+  g.fillStyle='#fff';g.font=F(700,30);g.fillText('劇場ノート',64,72);
+  g.font=F(700,64);g.fillText(year?year+'年の劇場まとめ':'これまでの劇場まとめ',64,160);
+  const kp=[[R.length+'回','観覧回数'],[win+lose?Math.round(win/(win+lose)*100)+'%':'—','当選率'+(win+lose?'（'+win+'/'+(win+lose)+'）':'')],[ords.length?(ords.reduce((a,b)=>a+b,0)/ords.length).toFixed(1)+'順':'—','平均入場順'],[bd+'回','生誕祭に参加']];
+  kp.forEach(([v,l],i)=>{const x=64+(i%2)*484,y=250+Math.floor(i/2)*176;g.fillStyle='#fff';g.strokeStyle='#f2cfe0';g.lineWidth=3;g.beginPath();g.roundRect(x,y,468,150,24);g.fill();g.stroke();
+    g.fillStyle='#e4007f';g.font=F(700,64);g.fillText(v,x+32,y+82);g.fillStyle='#86566e';g.font=F(400,28);g.fillText(l,x+32,y+126)});
+  let y=660;g.fillStyle='#2b0d1e';g.font=F(700,36);g.fillText('よく観たメンバー',64,y);
+  const mx=ml[0]?.[1]||1;ml.forEach(([m,n],i)=>{const yy=y+30+i*58;g.fillStyle='#2b0d1e';g.font=F(400,30);g.fillText(m,64,yy+32);g.fillStyle='#ffd9ea';g.beginPath();g.roundRect(330,yy+8,500,30,15);g.fill();g.fillStyle='#e4007f';g.beginPath();g.roundRect(330,yy+8,Math.max(30,500*n/mx),30,15);g.fill();g.fillStyle='#2b0d1e';g.font=F(700,30);g.fillText(n+'回',850,yy+34)});
+  if(!ml.length){g.fillStyle='#86566e';g.font=F(400,28);g.fillText('記録がまだありません',64,y+60)}
+  y=990;g.fillStyle='#2b0d1e';g.font=F(700,36);g.fillText('入場順の分布',64,y);g.fillStyle='#86566e';g.font=F(400,26);g.fillText('（1〜24順・回数）',300,y);
+  {const cnt=Array(25).fill(0);ords.forEach(x=>{if(x>=1&&x<=24)cnt[x]++});const cm=Math.max(1,...cnt);const bx=64,bw=952/24,bh=170,by=y+40;
+   g.strokeStyle='#f2cfe0';g.lineWidth=2;g.beginPath();g.moveTo(bx,by+bh);g.lineTo(bx+952,by+bh);g.stroke();
+   for(let i=1;i<=24;i++){const v=cnt[i],h=v?Math.max(8,bh*v/cm):0,x=bx+(i-1)*bw;g.fillStyle=v?'#e4007f':'#ffd9ea';g.beginPath();g.roundRect(x+5,by+bh-(h||4),bw-10,h||4,6);g.fill();
+     g.textAlign='center';if(v){g.fillStyle='#2b0d1e';g.font=F(700,22);g.fillText(v,x+bw/2,by+bh-h-10)}if(i===1||i%3===0){g.fillStyle='#86566e';g.font=F(400,22);g.fillText(i,x+bw/2,by+bh+30)}g.textAlign='left'}
+   if(!ords.length){g.fillStyle='#86566e';g.font=F(400,28);g.fillText('入場順の記録がまだありません',bx,by+bh/2)}
+}
+  y=1300;g.fillStyle='#2b0d1e';g.font=F(700,36);g.fillText('座った席',64,y);
+  try{const im=await svgImg(seatSVG(null,seats));const sw=510,sh=sw*616/604;g.drawImage(im,48,y+20,sw,sh)}catch(e){}
+  {const x0=600;g.fillStyle='#2b0d1e';g.font=F(700,30);g.fillText('エリア別',x0,y+60);g.fillStyle='#86566e';g.font=F(400,22);g.fillText('最前列 '+AS.front+'回',x0+150,y+60);
+   AREA_ORDER.forEach((a,i)=>{const v=AS.o[a]||0,pc=AS.tot?v/AS.tot:0,yy=y+100+i*84;g.fillStyle='#2b0d1e';g.font=F(400,26);g.fillText(a,x0,yy);g.fillStyle='#ffd9ea';g.beginPath();g.roundRect(x0,yy+14,300,24,12);g.fill();if(v){g.fillStyle='#e4007f';g.beginPath();g.roundRect(x0,yy+14,Math.max(24,300*pc),24,12);g.fill()}g.fillStyle='#2b0d1e';g.font=F(700,26);g.fillText(Math.round(pc*100)+'%',x0+316,yy+36)});
+   if(!AS.tot){g.fillStyle='#86566e';g.font=F(400,24);g.fillText('座席の記録がまだありません',x0,y+540)}}
+  y=1890;g.fillStyle='#2b0d1e';g.font=F(700,36);g.fillText('演目ごとの観覧回数',64,y);
+  {const sm=Math.max(1,...SC.map(x=>x[1]));SC.forEach(([n,v],i)=>{const yy=y+30+i*58;const nm=n.length>13?n.slice(0,13)+'…':n;g.fillStyle=v?'#2b0d1e':'#86566e';g.font=F(400,28);g.fillText(nm,64,yy+32);g.fillStyle='#ffd9ea';g.beginPath();g.roundRect(470,yy+8,400,30,15);g.fill();if(v){g.fillStyle='#e4007f';g.beginPath();g.roundRect(470,yy+8,Math.max(30,400*v/sm),30,15);g.fill()}g.fillStyle=v?'#2b0d1e':'#86566e';g.font=F(700,28);g.fillText(v+'回',890,yy+34)})}
+  g.fillStyle='#86566e';g.font=F(400,24);g.textAlign='right';g.fillText('#劇場ノート　'+today().replace(/-/g,'/')+' 作成',W-64,H-40);g.textAlign='left';
+  return new Promise(res=>c.toBlob(res,'image/png'));
+}
+let shareBlob=null;
+async function doShareImage(){const y=$('#shYear').value;$('#shBtn').disabled=true;try{shareBlob=await makeShareImage(y);const u=URL.createObjectURL(shareBlob);$('#shPrev').innerHTML='<img src="'+u+'" alt="まとめ画像" style="width:100%;border-radius:14px;border:1.5px solid var(--line)">';$('#shSave').hidden=false}catch(e){toast('画像を作れませんでした')}$('#shBtn').disabled=false}
+$('#shSave').onclick=async()=>{if(!shareBlob)return;const name='gekijo-note-'+($('#shYear').value||'all')+'.png';const file=new File([shareBlob],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'劇場ノート'});return}catch(e){if(e&&e.name==='AbortError')return}}
+  saveFile(name,shareBlob,'image/png')};
+$('#shBtn').onclick=doShareImage;$('#shYear').onchange=()=>{$('#shPrev').innerHTML='';$('#shSave').hidden=true};
+/* ---------- 統計 ---------- */
+function renderStats(){
+  const R=Object.values(S.recs);const AL=appList();
+  const win=AL.filter(a=>isWin(a.status)).length,lose=AL.filter(a=>a.status==='落選').length,omi=AL.filter(a=>a.status==='お見送り').length;
+  const grp=(f)=>{const o={};AL.forEach(a=>{if(!decided(a.status))return;[].concat(f(a)).forEach(k=>{if(k==null)return;o[k]=o[k]||{w:0,l:0};isWin(a.status)?o[k].w++:o[k].l++})});return o};
+  const rateTbl=(title,o,order)=>{const ks=order?order.filter(k=>o[k]):Object.keys(o).sort((a,b)=>(o[b].w+o[b].l)-(o[a].w+o[a].l));
+    return '<div class="card"><h3>'+title+'</h3>'+(ks.length?ks.map(k=>{const v=o[k];const r=v.w/(v.w+v.l);return '<div class="bar" style="grid-template-columns:8em 1fr 6.5em"><span>'+esc(k)+'</span><i style="width:'+Math.max(2,r*100)+'%"></i><span>'+Math.round(r*100)+'%（'+v.w+'/'+(v.w+v.l)+'）</span></div>'}).join(''):'<p class="mut">当落の結果がまだありません。</p>')+'</div>'};
+  const favs=S.meta.favs;
+  const ords=R.map(r=>+r.order).filter(x=>x>0);
+  const seats={};R.forEach(r=>{if(r.seat)seats[r.seat]=(seats[r.seat]||0)+1});
+  const top=Object.entries(seats).sort((a,b)=>b[1]-a[1])[0];
+  const mc={};R.forEach(r=>(r.members||[]).forEach(m=>{if(!/全メンバー|全員/.test(m))mc[m]=(mc[m]||0)+1}));
+  const ml=Object.entries(mc).sort((a,b)=>b[1]-a[1]).slice(0,20);const mmax=ml[0]?.[1]||1;
+  const per={};AL.forEach(a=>{const k=a.showKey||'?';per[k]=per[k]||{w:0,l:0,v:0};if(isWin(a.status))per[k].w++;if(a.status==='落選')per[k].l++});
+  R.forEach(r=>{const k=r.showKey||'?';per[k]=per[k]||{w:0,l:0,v:0};per[k].v++});
+  const byOrd=R.filter(r=>r.order&&r.seat).sort((a,b)=>a.order-b.order);
+  $('#statBody').innerHTML='<h2 style="font-size:24px;margin-bottom:10px">統計</h2><div class="kpi">'
+   +'<div><b>'+R.length+'</b>観覧回数</div>'
+   +'<div><b>'+(win+lose?Math.round(win/(win+lose)*100)+'%':'—')+'</b>当選率（'+win+'当選'+(omi?'うちお見送り'+omi:'')+'／'+lose+'落選）</div>'
+   +'<div><b>'+(ords.length?(ords.reduce((a,b)=>a+b,0)/ords.length).toFixed(1):'—')+'</b>平均入場順</div>'
+   +'<div><b style="font-size:22px">'+(top?seatName(top[0]):'—')+'</b>いちばん多い席'+(top?'（'+top[1]+'回）':'')+'</div></div>'
+   +(win&&!lose?'<p class="mut">落選の記録がないため、当選率は100%になります。落選も記録すると実際の当選率が出ます。</p>':'')
+   +rateTbl('応募枠別の当選率',grp(a=>a.frame||null),FRAMES)
+   +'<div class="card"><h3>入場順（ビンゴ）の出現回数</h3>'+(ords.length?(()=>{const c=Array(25).fill(0);ords.forEach(x=>{if(x>=1&&x<=24)c[x]++});const mx=Math.max(1,...c);return c.slice(1).map((v,i)=>'<div class="bar" style="grid-template-columns:3.5em 1fr 2.5em"><span>'+(i+1)+'順</span><i style="width:'+(v?Math.max(3,v/mx*100):0)+'%"></i><span>'+v+'</span></div>').join('')})():'<p class="mut">入場順の記録がまだありません。</p>')+'</div>'
+   +rateTbl('月別の当選率',grp(a=>a.date.slice(0,7)),Object.keys(grp(a=>a.date.slice(0,7))).sort())
+   +(favs.length?rateTbl('推しメン出演公演の当選率',grp(a=>favs.filter(m=>isAll(a.members)||(a.members||[]).includes(m)))):'')
+   +'<div class="card"><h3>座った席</h3><p class="mut">色が濃いほどよく座った席</p><div class="seatwrap">'+seatSVG(null,seats)+'</div></div>'
+   +'<div class="card"><h3>入場順と席</h3>'+(byOrd.length?'<table class="t"><tr><th class="n">入場順</th><th>席</th><th>チケット</th><th>日付</th></tr>'+byOrd.map(r=>'<tr><td class="n">'+esc(r.order)+'順</td><td>'+seatName(r.seat)+'</td><td>'+esc(r.ticket||'')+'</td><td>'+esc(r.date)+'</td></tr>').join('')+'</table>':'<p class="mut">入場順と席の両方がある記録がまだありません。</p>')+'</div>'
+   +'<div class="card"><h3>メンバー別の観覧回数</h3>'+(ml.length?ml.map(([m,c])=>'<div class="bar"><span>'+esc(m)+'</span><i style="width:'+(c/mmax*100)+'%"></i><span>'+c+'</span></div>').join(''):'<p class="mut">記録がまだありません。</p>')+'</div>'
+   +(()=>{const B=R.filter(r=>r.bday).sort((a,b)=>b.date.localeCompare(a.date));return B.length?'<div class="card"><h3>参加した生誕祭</h3>'+B.map(r=>'<div class="bar" style="grid-template-columns:1fr auto"><span>'+esc(r.bday)+'生誕祭</span><span class="mut">'+esc(r.date)+'</span></div>').join('')+'</div>':''})()
+   +(()=>{const A=areaStats(R);return '<div class="card"><h3>エリア別の割合</h3>'+(A.tot?AREA_ORDER.map(a=>{const v=A.o[a]||0;return '<div class="bar" style="grid-template-columns:8.5em 1fr 5.5em"><span>'+a+'</span><i style="width:'+(v?Math.max(2,v/A.tot*100):0)+'%"></i><span>'+Math.round(v/A.tot*100)+'%（'+v+'）</span></div>'}).join('')+'<p class="mut">最前列（1列）：'+A.front+'回</p>':'<p class="mut">座席の記録がまだありません。</p>')+'</div>'})()
+   +(()=>{const L=showCounts(R).filter(([n,c])=>c>0||PRESETS[keyOfName(n)]);const m=Math.max(1,...L.map(x=>x[1]));return '<div class="card"><h3>演目ごとの観覧回数</h3>'+L.map(([n,v])=>'<div class="bar" style="grid-template-columns:minmax(0,11em) 1fr 3em"><span>'+esc(n)+'</span><i style="width:'+(v?Math.max(2,v/m*100):0)+'%"></i><span>'+v+'回</span></div>').join('')+'</div>'})()
+   +'<div class="card"><h3>演目別の当選率</h3>'+(Object.keys(per).length?'<table class="t"><tr><th>演目</th><th class="n">観覧</th><th class="n">当選率</th></tr>'+Object.entries(per).map(([k,v])=>'<tr><td>'+esc(shows()[k]?.name||'不明')+'</td><td class="n">'+v.v+'</td><td class="n">'+(v.w+v.l?Math.round(v.w/(v.w+v.l)*100)+'%':'—')+'</td></tr>').join('')+'</table>':'<p class="mut">データがまだありません。</p>')+'</div>';
+}
+
+/* ---------- 公演データ ---------- */
+function splitItems(s){return (/[・、,，\/／\t]/.test(s)?s.split(/[・、,，\/／\t]+/):s.split(/\s+/)).map(x=>norm(x.replace(/ポジ(ション)?$/,'').replace(/[（(].*?[）)]/g,''))).filter(Boolean)}
+function renderData(){
+  const L=shows();const perfs=allPerfs();
+  $('#dataBody').innerHTML=Object.keys(PRESETS).map(k=>[k,L[k]]).map(([k,s])=>{
+    const mem=new Set(Object.keys(s.cap||{}));perfs.filter(p=>p.showKey===k).forEach(p=>p.members.forEach(m=>mem.add(m)));
+    const M=[...mem].sort((a,b)=>a.localeCompare(b,'ja'));const P=s.positions||[];
+    return '<details class="card" data-show="'+esc(k)+'"><summary>'+esc(s.name)+'<span class="mut" style="margin-left:8px">ポジ'+P.length+'・メンバー'+Object.keys(s.cap||{}).length+'</span></summary>'
+    +'<div class="f"><label>ブログ内の目印</label><input data-k="match" value="'+esc(s.match)+'"></div>'
+    +'<div class="f"><label>ポジション（オリジナルメンバー名、1行に1つ）</label><textarea data-k="positions">'+esc(P.join('\n'))+'</textarea></div>'
+    +'<div class="f"><label>まとめて登録（48pediaの表などを貼り付け）</label><select data-k="mode"><option value="unit">48pediaのユニット表記（左がオリメン、「-」「→」区切り）</option><option value="pm">1行＝ポジション名：できるメンバー…</option><option value="mp">1行＝メンバー名：できるポジション…</option></select><textarea data-k="bulk" placeholder="坂川陽香 - 奥本カイリ - 迫由芽実&#10;丸山ひなた → 森川優"></textarea></div>'
+    +'<div class="row"><button class="btn sm" data-act="save">保存</button><button class="btn sm sub" data-act="clear">組み合わせを全消去</button></div>'
+    +(P.length&&M.length?'<div class="scroll" style="margin-top:10px"><table class="grid"><tr><th></th>'+P.map(p=>'<th class="p">'+esc(p)+'</th>').join('')+'</tr>'+M.map(m=>'<tr><td class="m">'+esc(m)+'</td>'+P.map(p=>'<td><input type="checkbox" aria-label="'+esc(m+' '+p)+'" data-m="'+esc(m)+'" data-p="'+esc(p)+'"'+((s.cap[m]||[]).includes(p)?' checked':'')+'></td>').join('')+'</tr>').join('')+'</table></div><p class="mut">チェックはすぐ保存されます。</p>':'<p class="mut">ポジションを登録すると、メンバー×ポジションの表が出ます。</p>')
+    +'</details>'}).join('');
+}
+$('#dataBody').addEventListener('change',e=>{const c=e.target;if(c.type!=='checkbox')return;const k=c.closest('[data-show]').dataset.show;const s=shows()[k];const a=new Set(s.cap[c.dataset.m]||[]);c.checked?a.add(c.dataset.p):a.delete(c.dataset.p);s.cap[c.dataset.m]=[...a];if(!a.size)delete s.cap[c.dataset.m];saveShows()});
+$('#dataBody').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;const box=b.closest('[data-show]');const k=box.dataset.show;const s=shows()[k];const q=n=>box.querySelector('[data-k="'+n+'"]');
+  if(b.dataset.act==='clear'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押すと全消去';return}s.cap={};saveShows();renderData(true);return}
+  s.match=q('match').value.trim();
+  s.positions=[...new Set(q('positions').value.split(/\n|・/).map(x=>norm(x.replace(/ポジ(ション)?$/,''))).filter(Boolean))];
+  let n=0;
+  if(q('mode').value==='unit'){n=unitLines(q('bulk').value,s)}else
+  q('bulk').value.split(/\r?\n/).forEach(line=>{line=line.trim();if(!line)return;const m=line.match(/^([^：:\t]+)[：:\t](.*)$/);let left,items;if(m){left=norm(m[1].replace(/ポジ(ション)?$/,''));items=splitItems(m[2])}else{const parts=splitItems(line);left=parts.shift();items=parts}if(!left||!items.length)return;
+    if(q('mode').value==='pm'){if(!s.positions.includes(left))s.positions.push(left);items.forEach(mm=>{s.cap[mm]=[...new Set([...(s.cap[mm]||[]),left])];n++})}
+    else{items.forEach(p=>{if(!s.positions.includes(p))s.positions.push(p)});s.cap[left]=[...new Set([...(s.cap[left]||[]),...items])];n+=items.length}});
+  saveShows();toast(n?n+'件の組み合わせを登録しました':'保存しました');renderData(true);
+  const nb=document.querySelector('[data-show="'+CSS.escape(k)+'"]');if(nb)nb.open=true;
+});
+if(0)$('#nsAdd').onclick=()=>{const name=$('#nsName').value.trim();if(!name)return;const L=shows();const k='u'+Date.now().toString(36);L[k]={name,match:$('#nsMatch').value.trim()||name,positions:[],cap:{}};saveShows();$('#nsName').value='';$('#nsMatch').value='';renderData(true)};
+
+/* ---------- 描画・タブ ---------- */
+const busy=sel=>{const a=document.activeElement;return a&&a!==document.body&&$(sel).contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='checkbox'};
+function render(){renderSched();renderApps();renderRecs();renderStats();renderShareCtl();hydrate($('#recList'))}
+const _rd=renderData;renderData=function(force){if(force||!busy('#dataBody')){const open=[...document.querySelectorAll('#dataBody details[open]')].map(d=>d.dataset.show);_rd();open.forEach(k=>{const d=document.querySelector('#dataBody [data-show="'+CSS.escape(k)+'"]');if(d)d.open=true})}};
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));window.scrollTo(0,0);try{localStorage.setItem('akbnote:tab',b.dataset.v)}catch(e){}});
+try{const t=localStorage.getItem('akbnote:tab');if(t)document.querySelector('nav.tabs [data-v="'+t+'"]')?.click()}catch(e){}
+
+function loadLocal(){const pairs=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('akbnote:')&&k!=='akbnote:tab')pairs.push([k.slice(8),JSON.parse(localStorage.getItem(k))])}}catch(e){}ingestAll(pairs);migrate();render()}
+$('#st').textContent='この端末に保存';
+loadLocal();
+async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  findShow.added=false;const by={};
+  for(const p of Object.values(j.perfs||{})){(by[p.date]=by[p.date]||[]).push({id:p.id,date:p.date,time:p.time,show:p.show,showKey:findShow(p.show),members:(p.members||[]).map(m=>fixName(norm(m))),notes:p.notes||[],tags:(p.tags||[]).concat(p.changed&&p.changed.length?['メンバー変更あり']:[])})}
+  const months=new Set();for(const d in by){by[d].sort((a,b)=>a.time.localeCompare(b.time));if(JSON.stringify(S.sched[d]||[])!==JSON.stringify(by[d])){S.sched[d]=by[d];months.add(d.slice(0,7))}}
+  months.forEach(saveMonth);if(findShow.added)saveShows();
+  if(months.size)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
+}catch(e){}}
+syncRemote();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncRemote()});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+$('#pasteBtn').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t){toast('クリップボードが空です');return}$('#impText').value=t;$('#imp').open=true;toast('貼り付けました。「取り込む」を押してください')}catch(e){toast('読み取れませんでした。欄を長押しして「ペースト」してください')}};
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+$('#bkOut').onclick=async()=>{const data={app:'gekijo-note',v:1,at:new Date().toISOString(),docs:{},photos:{}};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('akbnote:')&&k!=='akbnote:tab')data.docs[k.slice(8)]=JSON.parse(localStorage.getItem(k))}}catch(e){}
+  try{for(const k of await IDB.keys()){const bl=await IDB.get(k);if(bl)data.photos[k]=await b64(bl)}}catch(e){}
+  saveFile('gekijo-note-'+today()+'.json',JSON.stringify(data),'application/json');toast('書き出しました')};
+$('#bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const data=JSON.parse(await f.text());if(data.app!=='gekijo-note')throw 0;
+    for(const [k,v] of Object.entries(data.docs||{}))localStorage.setItem('akbnote:'+k,JSON.stringify(v));
+    for(const [k,u] of Object.entries(data.photos||{})){const bl=await (await fetch(u)).blob();await IDB.put(k,bl)}
+    loadLocal();toast('読み込みました')}catch(err){toast('このファイルは読み込めませんでした')}};
+}
+</script>
+</body>
+</html>

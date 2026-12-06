@@ -1,0 +1,61 @@
+// ブログ本文テキストから公演スケジュールを読み取る
+export function prepText(text){
+  return String(text||'').normalize('NFKC').replace(/\r/g,'').split('\n')
+    .map(l=>l.replace(/[\u3000\t ]+/g,(m,o,s)=>/[A-Za-z]/.test(s[o-1]||'')&&/[A-Za-z]/.test(s[o+m.length]||'')?' ':'').trim());
+}
+const DRE=/^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日|^(\d{1,2})\/(\d{1,2})\(/;
+const TAGS=['初日','千秋楽','卒業','女性限定','周年','特別','お披露目','昇格','復帰'];
+export function tagsOf(t){const out=[];const b=t.match(/[^\s・、;:「」]{1,14}生誕祭/g);if(b)out.push(...b);TAGS.forEach(k=>{if(t.includes(k)&&!out.some(o=>o.includes(k)))out.push(k)});return out}
+export function splitNames(s){return s.split(/[・,、/]+/).map(x=>x.replace(/[(].*?[)]/g,'').replace(/\s/g,'')).filter(x=>x&&x.length<=14&&!/^※/.test(x))}
+function yearFor(mo,hint){const [hy,hm]=hint.split('-').map(Number);let y=hy;if(mo<hm-6)y++;else if(mo>hm+6)y--;return y}
+// hint: 'YYYY-MM' 記事の投稿年月
+export function parseSchedule(text,hint){
+  const lines=prepText(text);const blocks=[];let cur=null;
+  for(const l of lines){const m=l.match(DRE);if(m){cur={y:m[1]?+m[1]:0,mo:+(m[2]||m[4]),d:+(m[3]||m[5]),lines:[l]};blocks.push(cur)}else if(cur)cur.lines.push(l)}
+  const out=[];
+  for(const b of blocks){
+    if(b.mo<1||b.mo>12||b.d<1||b.d>31)continue;
+    const y=b.y||yearFor(b.mo,hint);const date=y+'-'+String(b.mo).padStart(2,'0')+'-'+String(b.d).padStart(2,'0');
+    const headL=[],mem={};let mk=null,buf='',inHead=true;
+    const flush=()=>{if(mk!=null&&buf)(mem[mk]=mem[mk]||[]).push(...splitNames(buf));buf=''};
+    for(const l of b.lines){
+      if(/出演メンバー/.test(l)){flush();inHead=false;const t=l.match(/(\d{1,2}:\d{2})/),n=l.match(/(\d)回目/);mk=t?t[1]:n?'#'+n[1]:'all';buf=l.replace(/^.*出演メンバー[^】]*】?[:]?/,'');continue}
+      if(inHead){headL.push(l);continue}
+      if(mk==null)continue;
+      if(!l||/^【|^※|。/.test(l)){flush();mk=null;continue}
+      buf+=l;
+    }
+    flush();
+    let head=headL.join('').replace(DRE,'').replace(/^[^)]*\)/,'');
+    if(/休館/.test(head)&&!/開演/.test(head))continue;
+    if(!/開演/.test(head)&&!Object.keys(mem).length)continue;
+    const times=[];let m;const re=/(\d{1,2}:\d{2})開演/g;while((m=re.exec(head.replace(/\s/g,''))))if(!times.includes(m[1]))times.push(m[1]);
+    const showM=head.match(/[^\s「]*「[^」]+」[^\s\d<]*/);
+    const show=showM?showM[0].replace(/公演.*$/,'公演'):(head.split(/\d{1,2}:\d{2}/)[0].replace(/<\d回目>/g,'').trim()||'公演');
+    const tNotes={};head=head.replace(/(\d{1,2}:\d{2})公演[;:]\s*(.+?)(?=\d{1,2}:\d{2}公演|$)/g,(_,t,n)=>{tNotes[t]=n.trim();return ''});
+    const gen=head.replace(show,'').replace(/(\d{1,2}:\d{2})\s*開\s*演/g,'').replace(/<\d回目>/g,'').replace(/[\/]/g,' ').replace(/\s+/g,' ').trim();
+    if(!times.length)times.push('');
+    times.forEach((t,i)=>{
+      const notes=[gen,tNotes[t]&&(t+'公演:'+tNotes[t])].filter(Boolean);
+      const members=[...new Set(mem[t]||mem['#'+(i+1)]||mem.all||Object.values(mem)[0]||[])];
+      out.push({id:date+'_'+(t||'--'),date,time:t,show,members,notes,tags:tagsOf(show+' '+notes.join(' '))});
+    });
+  }
+  return out;
+}
+// 出演メンバー変更のお知らせ
+export function parseChange(text,title,hint){
+  const lines=prepText(text);const all=lines.join('\n');
+  let date='';const tm=prepText(title).join('').match(/(\d{1,2})月(\d{1,2})日/);
+  const bm=all.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日/);
+  if(tm){date=yearFor(+tm[1],hint)+'-'+tm[1].padStart(2,'0')+'-'+tm[2].padStart(2,'0')}
+  else if(bm){const y=bm[1]?+bm[1]:yearFor(+bm[2],hint);date=y+'-'+bm[2].padStart(2,'0')+'-'+bm[3].padStart(2,'0')}
+  if(!date)return null;
+  const times=[...new Set([...all.replace(/\s/g,'').matchAll(/(\d{1,2}:\d{2})開演/g)].map(m=>m[1]))];
+  const grab=re=>lines.flatMap(l=>{const m=l.match(re);return m?splitNames(m[1]):[]});
+  const out=grab(/休演(?:メンバー)?[:]\s*(.+)$/),inn=grab(/(?<![休])出演(?:メンバー)?[:]\s*(.+)$/);
+  if(!out.length&&!inn.length)return null;
+  return {date,times,out,inn};
+}
+export function isScheduleTitle(t){t=prepText(t).join('');return /公演スケジュール/.test(t)||/\d{1,2}月\d{1,2}日.*公演.*(ご案内|出演メンバー|お申し?込み)/.test(t)}
+export function isChangeTitle(t){t=prepText(t).join('');return /出演メンバー変更|休演/.test(t)}
