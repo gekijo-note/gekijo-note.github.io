@@ -64,7 +64,7 @@ async function processEntries(list,onlyDates){
       // 同じ日の公演は、新しい記事の時刻を正とする（開演時間の変更で古い時刻の公演が残らないように）
       const byDate={};ps.forEach(p=>(byDate[p.date]=byDate[p.date]||[]).push(p));
       for(const [d,np] of Object.entries(byDate)){
-        const nt=new Set(np.map(p=>p.time));const old=Object.values(db.perfs).filter(p=>p.date===d&&!nt.has(p.time)&&p.time&&np.every(x=>x.time));
+        const nt=new Set(np.map(p=>p.time));const sk=new Set(np.map(p=>p.show));const old=Object.values(db.perfs).filter(p=>p.date===d&&!nt.has(p.time)&&p.time&&sk.has(p.show)&&np.every(x=>x.time));
         if(old.some(p=>+p.src>+e.id)){np.length=0;continue}   // もっと新しい記事の情報がある
         old.sort((a,b)=>a.time.localeCompare(b.time));np.sort((a,b)=>a.time.localeCompare(b.time));
         old.forEach((o,i)=>{const n=old.length===np.length?np[i]:null;if(n&&!n.members.length&&o.members.length){n.members=o.members}if(n&&o.changed)n.changed=o.changed;delete db.perfs[o.id];changed++;report.push('時刻変更 '+o.id+(n?' → '+n.time:' 削除'))});
