@@ -58,7 +58,7 @@ async function processEntries(list,onlyDates){
     const text=entryBody(html);const pd=entryDate(html)||new Date().toISOString().slice(0,10);
     if(isChangeTitle(e.title)&&!/公演スケジュール/.test(e.title))pending.push({e,text,pd});
     else{
-      let ps=parseSchedule(text,pd.slice(0,7)).filter(p=>p.date>=START);
+      let ps=parseSchedule(text,pd.slice(0,7)).filter(p=>p.date>=START&&!/変更|中止|延期/.test(p.show));
       if(onlyDates)ps=ps.filter(p=>onlyDates.has(p.date));
       ps.forEach(p=>upsert(p,e.id));
       report.push((ps.length?ps.length+'公演 ':'該当なし ')+e.id+' '+e.title);
@@ -87,6 +87,8 @@ if(backfill){
   const dates=new Set(bad.map(p=>p.date));
   bad.forEach(p=>{p.members=[];delete p.changed});console.log('要確認の公演: '+bad.length+'件（'+dates.size+'日）');
   const cand=Object.entries(st.index).map(([id,title])=>({id,title})).filter(e=>{const t=prepText(e.title).join('');return [...dates].some(d=>{const [,m,dd]=d.split('-').map(Number);return t.includes(m+'月'+dd+'日')||t.includes(m+'/'+dd+'(')})&&/公演|劇場|出演|休演/.test(t)}).sort(byId);
+  const ch=Object.entries(st.index).map(([id,title])=>({id,title})).filter(e=>isChangeTitle(e.title)&&!cand.some(c=>c.id===e.id));
+  cand.push(...ch);cand.sort(byId);
   console.log('読み直す記事: '+cand.length+'件');await processEntries(cand,dates);
   const still=Object.values(db.perfs).filter(p=>dates.has(p.date)&&(regular(p)?(!p.members.length||(![8,16].includes(p.members.length)&&!(p.changed||[]).length)):!p.members.length));
   report.push('--- まだ要確認 '+still.length+'件 ---',...still.map(p=>p.id+' '+p.show+' '+p.members.length+'人'));
