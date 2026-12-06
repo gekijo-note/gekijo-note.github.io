@@ -101,8 +101,10 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
   .mbar .ms button{flex:none;scroll-snap-align:center;min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-weight:700;cursor:pointer;white-space:nowrap}
   .mbar .ms button.on{background:var(--pink);border-color:var(--pink);color:#fff}
   .mbar .ms small{font-weight:400;margin-left:4px;opacity:.8}
+  .yrow{display:flex;gap:6px;overflow-x:auto;margin-top:8px}.yrow[hidden]{display:none}.yrow button{flex:none;min-height:36px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;font-weight:700;cursor:pointer}.yrow button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
   .mbar>button{flex:none;width:40px;min-height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-size:18px;cursor:pointer}
   </style>
+  <div class="ms yrow" id="yList" hidden></div>
   <div class="mbar" id="mbar" hidden><button id="mPrev" aria-label="前の月">‹</button><div class="ms" id="mList"></div><button id="mNext" aria-label="次の月">›</button></div>
   <div id="schedList"></div>
 </section>
@@ -131,6 +133,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 </section>
 <section class="view" id="v-rec">
   <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">観覧記録</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショから記録<input type="file" id="recFile" accept="image/*" hidden></label><button class="btn" id="newRec">記録を追加</button></div></div>
+  <div id="recTools" style="margin-top:10px"><div class="ms yrow" id="recY"></div><input id="recQ" type="search" placeholder="公演名・メンバー名・席で検索" style="margin-top:8px"></div>
   <div id="recList"></div>
 </section>
 
@@ -496,8 +499,12 @@ function renderSched(){
   const cur=t.slice(0,7);
   if(!months.includes(selM))selM=months.includes(cur)?cur:(months.find(m=>m>=cur)||months[months.length-1]||'');
   $('#mbar').hidden=!months.length;
-  $('#mList').innerHTML=months.map(m=>'<button data-m="'+m+'" class="'+(m===selM?'on':'')+'">'+(m.slice(0,4)!==cur.slice(0,4)?m.slice(0,4)+'年':'')+(+m.slice(5))+'月<small>'+cnt[m]+'</small></button>').join('');
+  const years=[...new Set(months.map(m=>m.slice(0,4)))];const selY=selM.slice(0,4);
+  $('#yList').hidden=years.length<2;$('#yList').innerHTML=years.map(y=>'<button data-y="'+y+'" class="'+(y===selY?'on':'')+'">'+y+'年</button>').join('');
+  const ym=months.filter(m=>m.startsWith(selY));
+  $('#mList').innerHTML=ym.map(m=>'<button data-m="'+m+'" class="'+(m===selM?'on':'')+'">'+(+m.slice(5))+'月<small>'+cnt[m]+'</small></button>').join('');
   $('#mPrev').disabled=months.indexOf(selM)<=0;$('#mNext').disabled=months.indexOf(selM)>=months.length-1;
+  renderSched.months=months;
   setTimeout(()=>{const b=$('#mList .on'),ms=$('#mList');if(b)ms.scrollLeft=b.offsetLeft-ms.offsetLeft-(ms.clientWidth-b.offsetWidth)/2},0);
   L=L.filter(p=>p.date.startsWith(selM));
   if(!allPerfs().length){$('#schedList').innerHTML='<div class="card"><p>まだ公演がありません。上の「ブログを取り込む」にスケジュール記事を貼り付けてください。</p></div>';return}
@@ -509,7 +516,8 @@ function renderSched(){
     +'<h3>'+esc(sh?sh.name:p.show)+'</h3>'
     +(p.tags.length?'<div>'+p.tags.map(x=>'<span class="chip tag">'+esc(x)+'</span>').join('')+'</div>':'')
     +(p.notes.length?'<div class="mut">'+p.notes.map(esc).join('<br>')+'</div>':'')
-    +'<div style="margin:6px 0">'+p.members.map(m=>'<span class="chip'+(fav.has(m)?' fav':'')+'">'+esc(m)+'</span>').join('')+'</div>'
+    +'<div style="margin:6px 0">'+(p.members.length?p.members.map(m=>'<span class="chip'+(fav.has(m)?' fav':'')+'">'+esc(m)+'</span>').join(''):'<span class="mut">出演メンバーはブログに載っていません</span>')+'</div>'
+    +((p.changes||[]).length?'<div class="mut" style="font-size:13px">'+p.changes.map(c=>'変更：'+(c.out.length?esc(c.out.join('・'))+' 休演':'')+(c.inn.length?' → '+esc(c.inn.join('・'))+' 出演':'')).join('<br>')+'</div>':'')
     +myApps.map(a=>'<div class="row" style="margin-bottom:6px"><span class="mut" style="min-width:6em">'+esc(a.frame||'枠未選択')+'</span>'+seg(a.id,a.status)+(a.ticket?'<span class="mut">チケット '+esc(a.ticket)+'</span>':'')+'</div>').join('')
     +(att?'<div class="mut">観覧済み</div>':'')+'<div class="row">'
     +'<button class="btn sm" data-addapp="'+esc(p.id)+'">'+(myApps.length?'別の枠で応募':'応募する')+'</button>'
@@ -521,7 +529,8 @@ function renderSched(){
 }
 $('#pickBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='favClear'){S.meta.favs=[];saveMeta();render();return}const m=b.dataset.pick;if(m==null)return;S.meta.favs=S.meta.favs.includes(m)?S.meta.favs.filter(x=>x!==m):[...S.meta.favs,m];saveMeta();render()};
 $('#mList').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;selM=b.dataset.m;renderSched();window.scrollTo({top:$('#mbar').offsetTop-4})};
-const stepM=d=>{const ms=[...document.querySelectorAll('#mList [data-m]')].map(b=>b.dataset.m);const i=ms.indexOf(selM)+d;if(ms[i]){selM=ms[i];renderSched()}};
+const stepM=d=>{const ms=renderSched.months||[];const i=ms.indexOf(selM)+d;if(ms[i]){selM=ms[i];renderSched()}};
+$('#yList').onclick=e=>{const b=e.target.closest('[data-y]');if(!b)return;const ms=(renderSched.months||[]).filter(m=>m.startsWith(b.dataset.y));if(!ms.length)return;const cur=today().slice(0,7);selM=ms.includes(cur)?cur:(b.dataset.y<cur.slice(0,4)?ms[ms.length-1]:ms[0]);renderSched()};
 $('#mPrev').onclick=()=>stepM(-1);$('#mNext').onclick=()=>stepM(1);
 $('#favMode').onchange=e=>{S.meta.mode=e.target.value;saveMeta();render()};
 $('#showPast').onchange=e=>{S.meta.past=e.target.checked;saveMeta();render()};
@@ -602,7 +611,7 @@ function openRec(recId,perfId,preset){
   if(!recId&&perfId){const p=findPerf(perfId);{const bt=(p.tags||[]).find(x=>/生誕祭/.test(x));if(bt)r.bday=fixName(bt.replace(/生誕祭.*$/,''))}Object.assign(r,{date:p.date,time:p.time,showKey:p.showKey,members:p.members,ticket:(appsOf(perfId).find(a=>isWin(a.status)&&a.ticket)||{}).ticket||''});const wa=appsOf(perfId).find(a=>isWin(a.status));if(wa){r.frame=wa.frame||'';r.kind=wa.status==='お見送り'?'お見送り':'入場'}}
   const t=today();const perfs=allPerfs().filter(p=>p.date<=t||p.id===r.perfId).reverse();
   sheet('<h2 style="font-size:22px">'+(recId?'記録を編集':'観覧記録を追加')+'</h2>'
-  +'<div class="f"><label>公演</label><select id="rPerf"><option value="">（一覧にない公演を手入力）</option>'+perfs.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===r.perfId?' selected':'')+'>'+esc(dLabel(p.date).md+' '+(p.time||'')+' '+(shows()[p.showKey]?.name||p.show))+'</option>').join('')+'</select></div>'
+  +perfPicker('r',r.perfId||'',r.perfId?findPerf(r.perfId).date:(r.date||lastPerfDate()))
   +'<div id="rManual" class="row"'+(r.perfId?' hidden':'')+'><input type="date" id="rDate" value="'+esc(r.date||t)+'" style="flex:1 1 140px"><input id="rTime" placeholder="18:00" value="'+esc(r.time||'')+'" style="flex:0 1 90px">'+showField('rShow',r.showKey)+'<textarea id="rMem" placeholder="出演メンバー（・区切り）" style="flex:1 1 100%;min-height:70px">'+esc((r.members||[]).join('・'))+'</textarea></div>'
   +'<div class="f"><label>当選の種類</label><div class="seg" id="rKind">'+['入場','お見送り'].map(k=>'<button type="button" data-k="'+k+'" class="'+((r.kind||'入場')===k?'on':'')+'" '+(k==='入場'?'data-s="当選"':'data-s="お見送り"')+'>'+(k==='お見送り'?'お見送り（ロビー）':'入場')+'</button>').join('')+'</div></div>'
   +'<p class="mut" id="rLobbyNote" hidden>お見送り当選から劇場に入れたときは、座席と入場順も記録できます。ロビーで観た場合は空欄のままで大丈夫です。</p>'
@@ -615,7 +624,7 @@ function openRec(recId,perfId,preset){
   +(assets?'<div class="f"><label>写真</label><input type="file" id="rPhoto" accept="image/*" multiple><div class="photos" id="rPhotos" style="margin-top:8px"></div></div>':'')
   +'<div class="row"><button class="btn" id="rSave">保存</button><button class="btn sub" id="rCancel">閉じる</button>'+(recId?'<button class="btn sub" id="rDel">削除</button>':'')+'</div>');
   const drawPh=()=>{const e=$('#rPhotos');if(e)e.innerHTML=r.photos.map((p,i)=>'<div><img data-ph="'+esc(p.id)+'" alt="写真"><button class="btn sm sub" data-rm="'+i+'" style="width:100%;margin-top:4px">外す</button></div>').join('');hydrate(e)};drawPh();
-  $('#rPerf').onchange=e=>{$('#rManual').hidden=!!e.target.value};
+  bindPicker('r','#rDate');
   $('#rMap').onclick=e=>{const g=e.target.closest('[data-seat]');if(!g)return;r.seat=r.seat===g.dataset.seat?'':g.dataset.seat;$('#rMap').innerHTML=seatSVG(r.seat);$('#rSeatName').textContent=seatName(r.seat)};
   if($('#rPhoto'))$('#rPhoto').onchange=async e=>{for(const f of e.target.files){try{const b=await shrink(f);const id='ph-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await IDB.put(id,b);r.photos.push({id});drawPh()}catch(err){toast('写真を保存できませんでした')}}e.target.value=''};
   if($('#rPhotos'))$('#rPhotos').onclick=e=>{const i=e.target.dataset.rm;if(i==null)return;r.photos.splice(+i,1);drawPh()};
@@ -633,8 +642,14 @@ function openRec(recId,perfId,preset){
   };
 }
 $('#newRec').onclick=()=>openRec(null,null);
+let recY='';
 function renderRecs(){
-  const L=Object.values(S.recs).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const ALL=Object.values(S.recs).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const ys=[...new Set(ALL.map(r=>(r.date||'').slice(0,4)).filter(Boolean))];
+  $('#recY').hidden=ys.length<2;$('#recY').innerHTML='<button data-ry="" class="'+(recY===''?'on':'')+'">すべて <small>'+ALL.length+'</small></button>'+ys.map(y=>'<button data-ry="'+y+'" class="'+(y===recY?'on':'')+'">'+y+'年 <small>'+ALL.filter(r=>r.date.startsWith(y)).length+'</small></button>').join('');
+  const q=norm($('#recQ').value||'');
+  const L=ALL.filter(r=>(!recY||r.date.startsWith(recY))&&(!q||[shows()[r.showKey]?.name||'',...(r.members||[]),seatName(r.seat),r.bday||'',r.memo||''].some(x=>norm(x).includes(q))));
+  if(ALL.length&&!L.length){$('#recList').innerHTML='<div class="card"><p class="mut">条件に合う記録はありません。</p></div>';return}
   if(!L.length){$('#recList').innerHTML='<div class="card"><p>まだ記録がありません。「予定」の公演から「記録する」を押すか、右上の「記録を追加」から始めてください。</p></div>';return}
   $('#recList').innerHTML=L.map(r=>{const dl=dLabel(r.date);const sh=shows()[r.showKey];
     return '<article class="card rec ticket"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(r.time||'')+'</div><h3>'+esc(sh?sh.name:'公演')+'</h3>'+(r.bday?'<span class="chip tag">'+esc(r.bday)+'生誕祭</span>':'')
@@ -645,6 +660,8 @@ function renderRecs(){
     +'<div class="big">'+(r.order?r.order+'<small style="font-size:12px;display:block;color:var(--mut)">順</small>':'')+'</div></article>'}).join('');
 }
 $('#recList').onclick=e=>{const id=e.target.dataset.open;if(id)openRec(id)};
+$('#recY').onclick=e=>{const b=e.target.closest('[data-ry]');if(!b)return;recY=b.dataset.ry;renderRecs();hydrate($('#recList'))};
+$('#recQ').oninput=()=>{renderRecs();hydrate($('#recList'))};
 
 /* ---------- 応募 ---------- */
 function appList(){return realApps().concat(virtualApps())}
@@ -653,6 +670,12 @@ function realApps(){return Object.entries(S.apps).map(([id,v])=>{const a=typeof 
 const showNames=()=>[...new Set([...Object.values(shows()).map(x=>x.name),...Object.values(S.recs).map(r=>shows()[r.showKey]?.name).filter(Boolean)])];
 const showField=(id,key)=>'<input id="'+id+'" list="'+id+'L" value="'+esc(key&&shows()[key]?shows()[key].name:'')+'" placeholder="公演名（例：「RESET」公演）" style="flex:1 1 200px"><datalist id="'+id+'L">'+showNames().map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>';
 function keyFromName(v){v=normShowName(v);if(!v)return '';const L=shows();for(const [k,x] of Object.entries(L))if(x.name===v)return k;findShow.added=false;const k=findShow(v);if(findShow.added)saveShows();return k}
+const perfOpts=(date,sel)=>(S.sched[date]||[]).map(p=>'<option value="'+esc(p.id)+'"'+(p.id===sel?' selected':'')+'>'+esc((p.time||'')+' '+(shows()[p.showKey]?.name||p.show))+'</option>').join('')+'<option value=""'+(sel===''?' selected':'')+'>（予定にない公演を手入力）</option>';
+const perfPicker=(px,sel,date)=>'<div class="f"><label>公演</label><div class="row"><input type="date" id="'+px+'PD" value="'+esc(date)+'" style="flex:0 1 170px" aria-label="公演の日付"><select id="'+px+'Perf" style="flex:1 1 220px">'+perfOpts(date,sel)+'</select></div><p class="mut" style="margin:4px 0 0">日付を選ぶと、その日の公演が出ます</p></div>';
+function bindPicker(px,manualDate){const pd=$('#'+px+'PD'),sel=$('#'+px+'Perf'),man=$('#'+px+'Manual');
+  const sync=()=>{man.hidden=!!sel.value;if(!sel.value&&manualDate&&$(manualDate))$(manualDate).value=pd.value};
+  pd.onchange=()=>{const first=(S.sched[pd.value]||[])[0];sel.innerHTML=perfOpts(pd.value,first?first.id:'');sync()};sel.onchange=sync;sync()}
+const lastPerfDate=()=>{const t=today();const ds=Object.keys(S.sched).filter(d=>d<=t).sort();return ds[ds.length-1]||t};
 const perfLabel=p=>dLabel(p.date).md+' '+(p.time||'')+' '+(shows()[p.showKey]?.name||p.show);
 function openApp(id,perfId){
   const a=id?{...app(id)}:{status:'応募中'};const t=today();const perfs=allPerfs().slice().reverse();
@@ -661,14 +684,14 @@ function openApp(id,perfId){
   const frameOpts=k=>'<option value="">（未選択）</option>'+FRAMES.map(o=>{const u=k&&used(k).includes(o);return '<option value="'+esc(o)+'"'+(o===a.frame?' selected':'')+(u?' disabled':'')+'>'+esc(o)+(u?'（応募済み）':'')+'</option>'}).join('');
   sheet('<h2 style="font-size:22px">'+(id?'応募を編集':'応募を追加')+'</h2>'
   +(fp?'<p><strong>'+esc(perfLabel(fp))+'</strong></p>':
-   '<div class="f"><label>公演</label><select id="aPerf"><option value="">（一覧にない公演を手入力）</option>'+perfs.map(p=>'<option value="'+esc(p.id)+'">'+esc(perfLabel(p))+'</option>').join('')+'</select></div>'
+   perfPicker('a',(S.sched[a.date||t]||[])[0]?.id||'',a.date||t)
    +'<div id="aManual" class="row"><input type="date" id="aDate" value="'+esc(a.date||t)+'" style="flex:1 1 140px"><input id="aTime" placeholder="18:00" value="'+esc(a.time||'')+'" style="flex:0 1 90px">'+showField('aShow',a.showKey)+'</div>')
   +'<div class="f"><label>応募枠</label><select id="aFrame">'+frameOpts(pid)+'</select></div>'
   +'<div class="f"><label>結果</label><select id="aSt">'+STS.map(o=>'<option value="'+o+'"'+(o===a.status?' selected':'')+'>'+(o==='お見送り'?'お見送り当選（ロビー）':o)+'</option>').join('')+'</select></div>'
   +'<div class="f"><label>チケット番号</label><input id="aTicket" value="'+esc(a.ticket||'')+'" placeholder="当選したら入力"></div>'
   +'<div class="f"><label>メモ</label><input id="aMemo" value="'+esc(a.memo||'')+'" placeholder="同行者など"></div>'
   +'<div class="row"><button class="btn" id="aSave">保存</button><button class="btn sub" id="aCancel">閉じる</button>'+(id?'<button class="btn sub" id="aDel">削除</button>':'')+'</div>');
-  if($('#aPerf'))$('#aPerf').onchange=e=>{$('#aManual').hidden=!!e.target.value;const cur=$('#aFrame').value;$('#aFrame').innerHTML=frameOpts(e.target.value);if(cur&&!(e.target.value&&used(e.target.value).includes(cur)))$('#aFrame').value=cur};
+  if($('#aPerf')){bindPicker('a','#aDate');const upd=()=>{const v=$('#aPerf').value;const cur=$('#aFrame').value;$('#aFrame').innerHTML=frameOpts(v);if(cur&&!(v&&used(v).includes(cur)))$('#aFrame').value=cur};$('#aPerf').addEventListener('change',upd);$('#aPD').addEventListener('change',upd);upd()}
   $('#aCancel').onclick=closeSheet;
   if($('#aDel'))$('#aDel').onclick=()=>{if(!$('#aDel').dataset.ok){$('#aDel').dataset.ok=1;$('#aDel').textContent='もう一度押すと削除';return}delete S.apps[id];saveApps();closeSheet();render()};
   $('#aSave').onclick=()=>{
@@ -831,7 +854,7 @@ $('#st').textContent='この端末に保存';
 loadLocal();
 async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   findShow.added=false;const by={};
-  for(const p of Object.values(j.perfs||{})){(by[p.date]=by[p.date]||[]).push({id:p.id,date:p.date,time:p.time,show:p.show,showKey:findShow(p.show),members:(p.members||[]).map(m=>fixName(norm(m))),notes:p.notes||[],tags:(p.tags||[]).concat(p.changed&&p.changed.length?['メンバー変更あり']:[])})}
+  for(const p of Object.values(j.perfs||{})){(by[p.date]=by[p.date]||[]).push({id:p.id,date:p.date,time:p.time,show:p.show,showKey:findShow(p.show),members:(p.members||[]).map(m=>fixName(norm(m))),notes:p.notes||[],tags:(p.tags||[]).concat(p.changed&&p.changed.length?['メンバー変更あり']:[]),changes:(p.changed||[]).map(c=>({out:(c.out||[]).map(m=>fixName(norm(m))),inn:(c.inn||[]).map(m=>fixName(norm(m)))}))})}
   const months=new Set();for(const d in by){by[d].sort((a,b)=>a.time.localeCompare(b.time));if(JSON.stringify(S.sched[d]||[])!==JSON.stringify(by[d])){S.sched[d]=by[d];months.add(d.slice(0,7))}}
   months.forEach(saveMonth);if(findShow.added)saveShows();
   if(months.size)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';

@@ -4,10 +4,19 @@ on:
     - cron: '0 9 * * *'   # 毎日 日本時間18:00（UTC 9:00）
   workflow_dispatch:
     inputs:
-      backfill:
-        description: '過去分（2024/12/8〜）をさかのぼって取り込む'
-        type: boolean
-        default: false
+      mode:
+        description: '実行内容'
+        type: choice
+        default: 新着だけ
+        options:
+          - 新着だけ
+          - 要確認の公演だけ読み直す
+          - 指定した記事だけ読み直す
+          - 全部取り込み直す（時間がかかる）
+      ids:
+        description: '記事番号（指定した記事だけ読み直すとき。カンマ区切り）'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -22,7 +31,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node scripts/fetch.mjs ${{ inputs.backfill && '--backfill' || '' }}
+      - name: 予定を取得
+        env:
+          MODE: ${{ inputs.mode }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          case "$MODE" in
+            要確認*) node scripts/fetch.mjs --recheck ;;
+            指定*) node scripts/fetch.mjs "--ids=$IDS" ;;
+            全部*) node scripts/fetch.mjs --backfill ;;
+            *) node scripts/fetch.mjs ;;
+          esac
       - name: 変更を保存
         run: |
           git config user.name "schedule-bot"
