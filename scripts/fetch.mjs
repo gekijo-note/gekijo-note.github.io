@@ -70,6 +70,16 @@ async function processEntries(list,onlyDates){
     if(!c||(onlyDates&&!onlyDates.has(c.date))){if(!c)report.push('読めず(変更) '+e.id+' '+e.title);continue}
     applyChange(c,e,text)}
 }
+// 取り込み済みデータの整理（読み直し不要の軽い修正）
+function cleanup(){let n=0;const WD=/^[月火水木金土日](・?祝)?\)/;
+  for(const [id,p] of Object.entries(db.perfs)){
+    if(/変更|中止|延期/.test(p.show)){delete db.perfs[id];n++;continue}
+    if(WD.test(p.show)){p.show=p.show.replace(WD,'');n++}
+    if(p.notes&&p.notes.some(x=>WD.test(x))){p.notes=p.notes.map(x=>x.replace(WD,'')).filter(Boolean);n++}
+    const inn=new Set((p.changed||[]).flatMap(c=>c.inn||[]));
+    if(inn.size&&p.members.length&&p.members.every(m=>inn.has(m))){p.members=[];n++}   // 元のメンバーが不明なまま代役だけ入っている
+  }
+  if(n)added++;report.push('整理 '+n+'件')}
 const byId=(a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true});
 const isTarget=e=>isScheduleTitle(e.title)||isChangeTitle(e.title);
 if(backfill){
@@ -83,14 +93,15 @@ if(backfill){
 }else if(recheck){
   // 怪しい公演だけ、その日付がタイトルにある記事を探して読み直す
   if(Object.keys(st.index).length<300){const all=await fromList();all.forEach(e=>{if(+e.id>=STOP_ID)st.index[e.id]=e.title})}
-  const bad=Object.values(db.perfs).filter(p=>regular(p)?(!p.members.length||(![8,16].includes(p.members.length)&&!(p.changed||[]).length)):!p.members.length);
+  cleanup();
+  const bad=Object.values(db.perfs).filter(p=>regular(p)?(p.members.length<4||(![8,16].includes(p.members.length)&&!(p.changed||[]).length)):!p.members.length);
   const dates=new Set(bad.map(p=>p.date));
   bad.forEach(p=>{p.members=[];delete p.changed});console.log('要確認の公演: '+bad.length+'件（'+dates.size+'日）');
   const cand=Object.entries(st.index).map(([id,title])=>({id,title})).filter(e=>{const t=prepText(e.title).join('');return [...dates].some(d=>{const [,m,dd]=d.split('-').map(Number);return t.includes(m+'月'+dd+'日')||t.includes(m+'/'+dd+'(')})&&/公演|劇場|出演|休演/.test(t)}).sort(byId);
   const ch=Object.entries(st.index).map(([id,title])=>({id,title})).filter(e=>isChangeTitle(e.title)&&!cand.some(c=>c.id===e.id));
   cand.push(...ch);cand.sort(byId);
   console.log('読み直す記事: '+cand.length+'件');await processEntries(cand,dates);
-  const still=Object.values(db.perfs).filter(p=>dates.has(p.date)&&(regular(p)?(!p.members.length||(![8,16].includes(p.members.length)&&!(p.changed||[]).length)):!p.members.length));
+  const still=Object.values(db.perfs).filter(p=>dates.has(p.date)&&(regular(p)?(p.members.length<4||(![8,16].includes(p.members.length)&&!(p.changed||[]).length)):!p.members.length));
   report.push('--- まだ要確認 '+still.length+'件 ---',...still.map(p=>p.id+' '+p.show+' '+p.members.length+'人'));
 }else{
   const rss=await fromRss();rss.forEach(e=>st.index[e.id]=e.title);
