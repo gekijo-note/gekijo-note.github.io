@@ -44,18 +44,30 @@ export function parseSchedule(text,hint){
   return out;
 }
 // 出演メンバー変更のお知らせ
-export function parseChange(text,title,hint){
-  const lines=prepText(text);const all=lines.join('\n');
-  let date='';const tm=prepText(title).join('').match(/(\d{1,2})月(\d{1,2})日/);
-  const bm=all.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日/);
-  if(tm){date=yearFor(+tm[1],hint)+'-'+tm[1].padStart(2,'0')+'-'+tm[2].padStart(2,'0')}
-  else if(bm){const y=bm[1]?+bm[1]:yearFor(+bm[2],hint);date=y+'-'+bm[2].padStart(2,'0')+'-'+bm[3].padStart(2,'0')}
+// postDate: 'YYYY-MM-DD' 投稿日, known: 既知のメンバー名の配列
+export function parseChange(text,title,postDate,known=[]){
+  const lines=prepText(text);const all=lines.join('\n');const flat=all.replace(/\n/g,'');
+  const hint=postDate.slice(0,7);const T=prepText(title).join('');
+  let date='';const bm=flat.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日/);const tm=T.match(/(\d{1,2})月(\d{1,2})日/);
+  if(bm){const y=bm[1]?+bm[1]:yearFor(+bm[2],hint);date=y+'-'+bm[2].padStart(2,'0')+'-'+bm[3].padStart(2,'0')}
+  else if(tm){date=yearFor(+tm[1],hint)+'-'+tm[1].padStart(2,'0')+'-'+tm[2].padStart(2,'0')}
+  else if(/本日/.test(T))date=postDate;
+  else if(/明日/.test(T)){const d=new Date(postDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);date=d.toISOString().slice(0,10)}
   if(!date)return null;
-  const times=[...new Set([...all.replace(/\s/g,'').matchAll(/(\d{1,2}:\d{2})開演/g)].map(m=>m[1]))];
+  const times=[...new Set([...flat.matchAll(/(\d{1,2}:\d{2})開演/g)].map(m=>m[1]))];
   const grab=re=>lines.flatMap(l=>{const m=l.match(re);return m?splitNames(m[1]):[]});
-  const out=grab(/休演(?:メンバー)?[:]\s*(.+)$/),inn=grab(/(?<![休])出演(?:メンバー)?[:]\s*(.+)$/);
+  let out=grab(/休演(?:メンバー)?[:]\s*(.+)$/),inn=grab(/(?<![休])出演(?:メンバー)?[:]\s*(.+)$/);
+  if(!out.length&&!inn.length&&known.length){
+    // 文章で書かれている場合：名前の直後に来る「休演」「出演」で判定
+    for(const sen of flat.split(/。/)){
+      const hits=[];for(const n of known){let i=sen.indexOf(n);while(i>=0){hits.push([i,n]);i=sen.indexOf(n,i+n.length)}}
+      hits.sort((a,b)=>a[0]-b[0]);
+      for(const [i,n] of hits){const rest=sen.slice(i+n.length);const k=rest.search(/休演|出演/);if(k<0)continue;(rest.slice(k,k+2)==='休演'?out:inn).push(n)}
+    }
+    out=[...new Set(out)];inn=[...new Set(inn.filter(n=>!out.includes(n)))];
+  }
   if(!out.length&&!inn.length)return null;
   return {date,times,out,inn};
 }
 export function isScheduleTitle(t){t=prepText(t).join('');return /公演スケジュール/.test(t)||/\d{1,2}月\d{1,2}日.*公演.*(ご案内|出演メンバー|お申し?込み)/.test(t)}
-export function isChangeTitle(t){t=prepText(t).join('');return /出演メンバー変更|休演/.test(t)}
+export function isChangeTitle(t){t=prepText(t).join('');return /出演メンバー変更|休演/.test(t)&&!/公演のご案内|出演メンバー・お申し?込み/.test(t)}
