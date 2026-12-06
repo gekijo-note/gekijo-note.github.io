@@ -34,10 +34,11 @@ if(backfill){db.perfs={};st.seen={}}
 const entries=(backfill?await fromList():await fromRss());
 const targets=[...new Map(entries.map(e=>[e.id,e])).values()].filter(e=>+e.id>=STOP_ID&&!st.seen[e.id]&&(isScheduleTitle(e.title)||isChangeTitle(e.title))).sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
 console.log('対象記事: '+targets.length+'件');
-let added=0,changed=0;const report=[];const pending=[];
+let dbg=0,dbg2=0;let added=0,changed=0;const report=[];const pending=[];
 for(const e of targets){
   const html=await get(BLOG+'/entry-'+e.id+'.html');if(!html)continue;
   const text=entryBody(html);const pd=entryDate(html)||new Date().toISOString().slice(0,10);
+  if(dbg++<3||/本日の劇場公演/.test(e.title)&&dbg2++<2)console.log('=== '+e.id+' '+pd+' '+e.title+'\n'+JSON.stringify(text.slice(0,900)));
   if(isChangeTitle(e.title)&&!/公演スケジュール/.test(e.title))pending.push({e,text,pd});
   else{
     const ps=parseSchedule(text,pd.slice(0,7)).filter(p=>p.date>=START);

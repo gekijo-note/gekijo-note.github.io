@@ -22,6 +22,7 @@ export function parseSchedule(text,hint){
       if(/出演メンバー/.test(l)){flush();inHead=false;const t=l.match(/(\d{1,2}:\d{2})/),n=l.match(/(\d)回目/);mk=t?t[1]:n?'#'+n[1]:'all';buf=l.replace(/^.*出演メンバー[^】]*】?[:]?/,'');continue}
       if(inHead){headL.push(l);continue}
       if(mk==null)continue;
+      if(!l&&!buf)continue;
       if(!l||/^【|^※|。/.test(l)){flush();mk=null;continue}
       buf+=l;
     }
