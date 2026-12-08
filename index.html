@@ -128,7 +128,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 .appi{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 </style>
 <section class="view" id="v-app">
-  <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">応募状況</h2><button class="btn" id="newApp">応募を追加</button></div>
+  <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">応募状況</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショから<input type="file" id="appFile" accept="image/*" multiple hidden></label><button class="btn" id="newApp">応募を追加</button></div></div>
   <div id="appBody"></div>
 </section>
 <section class="view" id="v-rec">
@@ -414,7 +414,7 @@ let ocrWorker=null;
 async function ocrImage(file,label){
   await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
   if(!ocrWorker){toast('文字認識の準備中…（初回は少し時間がかかります）');ocrWorker=await Tesseract.createWorker('jpn',1,{langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn/4.0.0',logger:m=>{if(m.status==='recognizing text')$('#st').textContent=label+' '+Math.round(m.progress*100)+'%'}})}
-  const r=await ocrWorker.recognize(file);return r.data.text;
+  const r=await ocrWorker.recognize(file);ocrImage.last=r;return r.data.text;
 }
 async function pdfText(file){
   await loadJS('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
@@ -706,6 +706,83 @@ function openApp(id,perfId){
   };
 }
 $('#newApp').onclick=()=>openApp(null);
+
+/* ---------- 応募履歴のスクショ読み取り（ZAIKOの抽選応募履歴など） ---------- */
+// 白抜き文字のステータス札（落選・購入済み など）を見つけて白黒反転し、文字として読めるようにする
+async function prepHistImage(file){
+  const img=await createImageBitmap(file);let W=img.width,H=img.height;const sc=W<700?2:1;W*=sc;H*=sc;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0,W,H);
+  const id=cx.getImageData(0,0,W,H),d=id.data,N=W*H;const Lm=new Uint8Array(N),m=new Uint8Array(N);
+  for(let i=0;i<N;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];const L=(r+g+b)/3;Lm[i]=L;m[i]=L>=40&&L<=215&&!(b>r+40&&b>g+25)?1:0}
+  const lab=new Int32Array(N),st=new Int32Array(N);let nl=0;const badges=[];
+  for(let i0=0;i0<N;i0++){if(!m[i0]||lab[i0])continue;nl++;let sp=0,cnt=0,x0=W,x1=0,y0=H,y1=0;st[sp++]=i0;lab[i0]=nl;let sr=0,sg=0,sb=0;
+    while(sp){const i=st[--sp];cnt++;const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;sr+=d[i*4];sg+=d[i*4+1];sb+=d[i*4+2];
+      if(x>0&&m[i-1]&&!lab[i-1]){lab[i-1]=nl;st[sp++]=i-1}if(x<W-1&&m[i+1]&&!lab[i+1]){lab[i+1]=nl;st[sp++]=i+1}
+      if(y>0&&m[i-W]&&!lab[i-W]){lab[i-W]=nl;st[sp++]=i-W}if(y<H-1&&m[i+W]&&!lab[i+W]){lab[i+W]=nl;st[sp++]=i+W}}
+    const w=x1-x0+1,h=y1-y0+1;
+    if(h>=16*sc&&h<=90*sc&&w>=36*sc&&w<=300*sc&&cnt/(w*h)>=0.45){
+      const r=sr/cnt,g=sg/cnt,b=sb/cnt;badges.push({x0,y0,x1,y1,w,h,gray:Math.max(r,g,b)-Math.min(r,g,b)<40,color:[r,g,b].map(Math.round)});
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;const v=Lm[i]>215?0:255;d[i*4]=d[i*4+1]=d[i*4+2]=v}}}
+  cx.putImageData(id,0,0);return {cv,badges};
+}
+const frameOf=t=>/ロビー|お見送り|見送/.test(t)?FRAMES[7]:/柱/.test(t)?FRAMES[2]:/映像|倉庫/.test(t)?FRAMES[1]:/ファミリー|カップル/.test(t)?FRAMES[3]:/女性|小中/.test(t)?FRAMES[4]:/FC|ファンクラブ/i.test(t)?FRAMES[5]:/100発|98中/.test(t)?FRAMES[6]:/一般|一殻|一般枠/.test(t)?FRAMES[0]:'';
+function statusOf(t,b){
+  if(/購入|入済|チケットを|ケットを見|見る$/.test(t))return '当選';
+  if(/当選/.test(t))return '当選';
+  if(/抽選中|抽選待|受付中|申込済|申し込み済|申込中/.test(t))return '応募中';
+  if(/落選/.test(t))return '落選';
+  if(b&&b.gray&&b.w/b.h<2.1)return '落選';   // 灰色の2文字の札は「落選」
+  return '';
+}
+async function readHistory(files){
+  const out=[];let i=0;
+  for(const f of files){i++;const lab='読み取り中 '+i+'/'+files.length;$('#st').textContent=lab;
+    const {cv,badges}=await prepHistImage(f);
+    await ocrImage(cv,lab);const r=ocrImage.last;
+    const lines=(r.data.lines||[]).map(l=>({y0:l.bbox.y0,y1:l.bbox.y1,t:prepText(l.text).join('').replace(/\s/g,'')})).sort((a,b)=>a.y0-b.y0);
+    const starts=[];for(const l of lines){if(/ZAIKOについて|ページ:/.test(l.t))break;if(/\d{1,2}月\d{1,2}日/.test(l.t))starts.push(l)}
+    starts.forEach((s,k)=>{const end=k+1<starts.length?starts[k+1].y0:s.y0+(starts[1]?starts[1].y0-starts[0].y0:200);
+      const t=lines.filter(l=>l.y0>=s.y0-2&&l.y0<end-2).map(l=>l.t).join('\n');
+      const bd=badges.find(b=>(b.y0+b.y1)/2>=s.y0-12&&(b.y0+b.y1)/2<end-12);
+      const m=t.match(/(\d{1,2})月(\d{1,2})日/);const mo=+m[1],da=+m[2];
+      const tm=t.slice(m.index).match(/(\d{1,2}):(\d{2})/);const time=tm?tm[1].padStart(2,'0')+':'+tm[2]:'';
+      // 丸数字の読み違い（⑪→1 など）に備えて、予定に実在する日付を優先する
+      const ds=[];for(const mm of new Set([mo,mo+10,mo-10]))for(const dd of new Set([da,da+10,da+20,da-10,da-20]))if(mm>=1&&mm<=12&&dd>=1&&dd<=31)ds.push(guessYear(mm)+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0'));
+      const hit=d=>(S.sched[d]||[]).find(x=>time&&x.time===time);
+      let date=ds.find(d=>d===ds[0]&&hit(d))||ds.find(hit)||ds[0];if(!(mo>=1&&mo<=12))return;
+      const day=S.sched[date]||[];const p=day.find(x=>time&&x.time===time)||(day.length===1?day[0]:null);
+      const sm=t.replace(/\n/g,'').match(/開演(.+?公演)/);
+      const frame=frameOf(t.split('\n').slice(1).join(''));let status=statusOf(t.replace(/\n/g,''),bd);
+      if(status==='当選'&&frame===FRAMES[7])status='お見送り';
+      out.push({date,time,perfId:p?p.id:'',showName:p?(shows()[p.showKey]?.name||p.show):(sm?normShowName(sm[1]):''),frame,status})});
+  }
+  $('#st').textContent='この端末に保存';
+  // 同じ公演・同じ枠の重複（スクショが重なっている場合）をまとめる
+  const seen=new Set();return out.filter(e=>{const k=e.date+e.time+e.frame;if(seen.has(k))return false;seen.add(k);return true});
+}
+const findApp=e=>{const L=realApps();return L.find(a=>(e.perfId?a.perfId===e.perfId:(a.date===e.date&&a.time===e.time))&&(a.frame||'')===e.frame)};
+function reviewHistory(list){
+  if(!list.length){toast('応募を読み取れませんでした');return}
+  const row=(e,i)=>{const a=findApp(e);const same=a&&a.status===e.status;e.appId=a?a.id:'';
+    return '<div class="card" style="padding:10px;margin:8px 0"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-hi="'+i+'"'+(same?'':' checked')+' style="margin-top:4px">'
+     +'<span><strong>'+esc(dLabel(e.date).md+' '+e.time+' '+(e.showName||'（公演名不明）'))+'</strong><br><span class="mut">'+(a?(same?'記録済み（変更なし）':'記録済み：'+esc(a.status)+' → 更新'):'新しく追加')+(e.perfId?'':'・予定にない公演')+'</span></span></label>'
+     +'<div class="row" style="margin-top:6px"><select data-hf="'+i+'" style="flex:1 1 160px">'+'<option value="">（枠を選択）</option>'+FRAMES.map(o=>'<option'+(o===e.frame?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>'
+     +'<select data-hs="'+i+'" style="flex:0 1 150px">'+(e.status?'':'<option value="" selected>（結果を選択）</option>')+STS.map(o=>'<option value="'+o+'"'+(o===e.status?' selected':'')+'>'+(o==='お見送り'?'お見送り当選':o)+'</option>').join('')+'</select></div></div>'};
+  const n=list.filter(e=>{const a=findApp(e);return !(a&&a.status===e.status)}).length;
+  sheet('<h2 style="font-size:22px">読み取った応募</h2><p class="mut">'+list.length+'件を読み取りました（新規・更新 '+n+'件）。内容を確認して保存してください。「購入済み」は当選として扱います。</p>'
+   +list.map(row).join('')+'<div class="row" style="margin-top:10px"><button class="btn" id="hSave">チェックしたものを保存</button><button class="btn sub" id="hCancel">閉じる</button></div>');
+  $('#hCancel').onclick=closeSheet;
+  $('#hSave').onclick=()=>{let c=0,miss=0;
+    list.forEach((e,i)=>{if(!$('[data-hi="'+i+'"]').checked)return;const fr=$('[data-hf="'+i+'"]').value,stv=$('[data-hs="'+i+'"]').value;if(!stv){miss++;return}
+      const p=e.perfId&&findPerf(e.perfId);const ex=findApp({...e,frame:fr});const key=ex?ex.id:newKey();const a={...(ex?app(ex.id):{})};
+      if(p)Object.assign(a,{perfId:p.id,date:p.date,time:p.time,showKey:p.showKey,members:p.members});
+      else Object.assign(a,{perfId:'',date:e.date,time:e.time,showKey:a.showKey||keyFromName(e.showName),members:a.members||[]});
+      a.frame=fr;a.status=stv;S.apps[key]=a;c++});
+    if(miss){toast('結果が未選択のものが'+miss+'件あります');return}
+    saveApps();closeSheet();render();toast(c+'件の応募を保存しました')};
+}
+$('#appFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  try{reviewHistory(await readHistory(files))}catch(err){console.error(err);$('#st').textContent='この端末に保存';toast('読み取りに失敗しました。通信状況を確認してください')}};
 const rate=(w,l)=>w+l?Math.round(w/(w+l)*100)+'%':'—';
 function renderApps(){
   const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
