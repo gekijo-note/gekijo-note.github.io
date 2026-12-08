@@ -65,6 +65,13 @@ nav.tabs button.on{color:var(--pink);box-shadow:inset 0 3px 0 var(--pink)}
 .pos{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
 .pos table{border-collapse:collapse;width:100%;font-size:14px}.pos td{padding:4px 6px;border-bottom:1px solid var(--line)}
 .amb{color:var(--mut)}
+.stage{width:100%;max-width:520px;display:block;margin:4px auto;touch-action:manipulation}
+.mvb{margin-left:8px;font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:4px 10px;min-height:32px}.mvb.on{background:var(--pk3);border-color:var(--pink);color:var(--pink);font-weight:700}
+.mvsongs{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.mvsongs .chip{flex:0 0 auto;min-height:36px}.mvsongs .chip.done{border-color:var(--pink)}
+.mvlist{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.mvlist .chip{font-size:13px}
+.mvlegend{display:flex;flex-wrap:wrap;gap:12px;font-weight:700;font-size:14px;margin:2px 0 4px}.mvlegend i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px}
+.mvstep{margin:6px 0 0;font-size:14px}.mvstep .cue{background:var(--pink);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700}
+.mvshow{border-top:1px solid var(--line);padding:4px 0}.mvshow summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}.mvrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;flex-wrap:wrap}
 .snList{display:flex;flex-direction:column;gap:6px;margin-top:10px}.snItem{display:flex;gap:10px;align-items:baseline;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font:inherit;color:var(--ink)}.snItem b{flex:0 0 auto;font-size:14px}.snItem span{font-size:13px;color:var(--mut);white-space:pre-wrap}.snote{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--pk3);font-size:13px;white-space:pre-wrap}
 .pos .songs{font-size:12px;color:var(--mut);margin-top:2px;line-height:1.5}.setl{margin-top:10px}.setl summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44px;display:flex;align-items:center}.setl ol{list-style:none;padding:0;margin:0}.setl li{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.setl li .mut{font-size:13px;margin-top:2px}
 details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
@@ -287,7 +294,7 @@ const ROSTER=[
  ['22期研究生',['大西ゆな','長谷川百々花','前田衣澄','山内利乃明']]];
 const isAll=ms=>(ms||[]).some(m=>/全メンバー|全員/.test(m));
 const TAGS=['初日','千秋楽','卒業','女性限定','周年','特別','お披露目','昇格','復帰'];
-const S={meta:{favs:[],mode:'any',past:false},shows:null,apps:{},sched:{},recs:{}};
+const S={meta:{favs:[],mode:'any',past:false},shows:null,apps:{},sched:{},recs:{},moves:{}};
 let col=null;const assets=true,downloads=true;
 function saveFile(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 /* 写真はIndexedDBに保存 */
@@ -323,12 +330,13 @@ function migrate(){
 }
 function ingestAll(pairs){
   CANON=null;
-  S.sched={};S.recs={};S.apps={};S.shows=null;S.meta={favs:[],mode:'any',past:false};
+  S.sched={};S.recs={};S.apps={};S.moves={};S.shows=null;S.meta={favs:[],mode:'any',past:false};
   for(let [id,d] of pairs){
     try{d=JSON.parse(JSON.stringify(d||{}))}catch(e){continue}
     if(id==='meta')Object.assign(S.meta,d);
     else if(id==='shows'){S.shows=d.list||null;if(S.shows)for(const k in PRESETS)delete S.shows[k]}
     else if(id==='apps'){S.apps=d.map||{};for(const k in S.apps)if(S.apps[k]&&(S.apps[k].event||S.apps[k].status==='期限切れ'))delete S.apps[k]}   // ライブ・イベントと支払期限切れは扱わない
+    else if(id==='moves')S.moves=d.map||{};
     else if(id.startsWith('sch-'))Object.assign(S.sched,d.days||{});
     else if(id.startsWith('rec-'))S.recs[id]=d;
   }
@@ -497,10 +505,106 @@ function posHTML(p){
   const fav=new Set(S.meta.favs);const chip=m=>'<span class="chip'+(fav.has(m)?' fav':'')+'">'+esc(m)+'</span>';
   const rows=r.P.map(pp=>{const m=byPos[pp];const cand=amb.filter(([,a])=>a.includes(pp)).map(([x])=>x);
     const us=songsOfPos(p.showKey,pp);
-    return '<tr><td>'+esc(pp)+'ポジ'+(us.length?'<div class="songs">'+us.map(x=>esc(x[0]+' '+x[1])).join('<br>')+'</div>':'')+'</td><td>'+(m?chip(m):cand.length?'<span class="amb">候補：'+cand.map(esc).join(' / ')+'</span>':'<span class="amb">出演なし</span>')+'</td></tr>'}).join('');
+    const hasMv=Object.keys((S.moves[p.showKey]||{})[pp]||{}).length;
+    return '<tr><td>'+esc(pp)+'ポジ'+'<button class="mvb'+(hasMv?' on':'')+'" data-mvpos="'+esc(pp)+'" data-mvperf="'+esc(p.id)+'">'+(hasMv?'動きを見る':'動きを登録')+'</button>'+(us.length?'<div class="songs">'+us.map(x=>esc(x[0]+' '+x[1])).join('<br>')+'</div>':'')+'</td><td>'+(m?chip(m):cand.length?'<span class="amb">候補：'+cand.map(esc).join(' / ')+'</span>':'<span class="amb">出演なし</span>')+'</td></tr>'}).join('');
   const SL=SETLISTS[p.showKey];const who=pp=>byPos[pp]?esc(byPos[pp]):'<span class="amb">'+esc(pp)+'ポジ</span>';
   const setl=SL?'<details class="setl"><summary>曲ごとの出演を見る</summary><ol>'+SL.map(x=>'<li><b>'+esc(x[0])+'</b> '+esc(x[1])+'<div class="mut">'+(x[2]?x[2].split(',').map(q=>{const pp=r.P.find(z=>norm(z)===norm(q))||q;return who(pp)}).join('・'):'全員')+'</div></li>').join('')+'</ol></details>':'';
-  return '<p class="mut" style="margin:0 0 6px">ポジション名の下は、そのポジションが出るユニット曲です（全員曲は省略）。</p><table>'+rows+'</table>'+setl+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
+  const favPos=r.P.filter(pp=>byPos[pp]&&S.meta.favs.includes(byPos[pp])&&Object.keys((S.moves[p.showKey]||{})[pp]||{}).length);
+  const favBtn=favPos.length?'<button class="btn sm" data-mvfav="'+esc(favPos.join('|'))+'" data-mvperf="'+esc(p.id)+'" style="margin-bottom:8px">推しメンの動きを見る（'+favPos.map(pp=>esc(byPos[pp])).join('・')+'）</button>':'';
+  return favBtn+'<p class="mut" style="margin:0 0 6px">ポジション名の下、そのポジションが出るユニット曲です（全員曲は省略）。</p><table>'+rows+'</table>'+setl+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
+}
+
+/* ---------- 立ち位置メモ（演目×ポジション×曲） ---------- */
+const saveMoves=()=>persist('moves',{map:S.moves});
+const mvLab=x=>x===0?'0':(x<0?'下':'上')+Math.abs(x);
+const mvSongs=(k,pos)=>(SETLISTS[k]||[]).filter(x=>!x[2]||x[2].split(',').map(norm).includes(norm(pos)));
+const MVC=['#d9480f','#1864ab','#2b8a3e','#862e9c'];
+// ステージ図：客席から見て左が下手。0〜7は舞台の前、8〜12は花道
+const MV={cx:180,dx:19,y:70,hx:20,hy0:132,hdy:21};
+const mvXY=x=>{const a=Math.abs(x);if(a<=7.5)return [MV.cx+x*MV.dx,MV.y];return [x<0?MV.hx:360-MV.hx,MV.hy0+(a-8)*MV.hdy]};
+function stageSVG(layers,opt){opt=opt||{};
+  let g='<rect x="38" y="18" width="284" height="104" rx="6" fill="var(--pk3)"/><rect x="'+(MV.hx-14)+'" y="118" width="28" height="112" rx="4" fill="var(--pk3)"/><rect x="'+(360-MV.hx-14)+'" y="118" width="28" height="112" rx="4" fill="var(--pk3)"/>'
+   +'<text x="44" y="34" font-size="11" font-weight="700" fill="var(--pink)">下手</text><text x="316" y="34" font-size="11" font-weight="700" fill="var(--pink)" text-anchor="end">上手</text><text x="180" y="34" font-size="10" fill="var(--mut)" text-anchor="middle">ステージ（客席から見た向き）</text>'
+   +'<text x="'+MV.hx+'" y="244" font-size="9" fill="var(--mut)" text-anchor="middle">花道</text><text x="'+(360-MV.hx)+'" y="244" font-size="9" fill="var(--mut)" text-anchor="middle">花道</text>';
+  for(let n=-7;n<=7;n++){const [x]=mvXY(n);g+='<line x1="'+x+'" y1="50" x2="'+x+'" y2="92" stroke="var(--line)"/><text x="'+x+'" y="108" font-size="10" fill="var(--mut)" text-anchor="middle">'+Math.abs(n)+'</text>'}
+  for(let n=8;n<=12;n++){const [x1,y]=mvXY(-n),[x2]=mvXY(n);g+='<text x="'+(x1+16)+'" y="'+(y+3)+'" font-size="9" fill="var(--mut)">'+n+'</text><text x="'+(x2-16)+'" y="'+(y+3)+'" font-size="9" fill="var(--mut)" text-anchor="end">'+n+'</text>'}
+  (layers||[]).forEach((L,li)=>{const pts=L.pts||[];const off=(li-(layers.length-1)/2)*7;
+    if(L.path&&pts.length>1){let d='';pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);d+=(i?'L':'M')+x+' '+(y+off)});g+='<path d="'+d+'" fill="none" stroke="'+L.color+'" stroke-width="2" stroke-opacity="'+(L.faint?'.25':'.55')+'" stroke-linejoin="round"/>'}
+    pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);const yy=y+off;const big=q.big;const r=big?11:8;
+      g+=(L.square?'<rect x="'+(x-r)+'" y="'+(yy-r)+'" width="'+(2*r)+'" height="'+(2*r)+'" rx="3"':'<circle cx="'+x+'" cy="'+yy+'" r="'+r+'"')+' fill="'+L.color+'" fill-opacity="'+(q.dim?'.3':'1')+'"/>'
+       +(q.t!=null?'<text x="'+x+'" y="'+(yy+3.5)+'" font-size="'+(big?11:9)+'" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">'+esc(q.t)+'</text>':'')});
+  });
+  return '<svg viewBox="0 0 360 252" class="stage" '+(opt.id?'id="'+opt.id+'"':'')+' xmlns="http://www.w3.org/2000/svg" font-family="Zen Kaku Gothic New,sans-serif">'+g+(opt.tap?'<rect x="0" y="0" width="360" height="252" fill="transparent" data-tap="1"/>':'')+'</svg>';
+}
+// タップした場所をステージ番号に直す（0.5刻み）
+function mvFromTap(svg,ev){const r=svg.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width*360,y=(ev.clientY-r.top)/r.height*252;
+  if(y>=118&&(x<44||x>316)){const n=Math.min(12,Math.max(8,Math.round(((y-MV.hy0)/MV.hdy+8)*2)/2));return x<180?-n:n}
+  if(y<128){const n=Math.max(-7.5,Math.min(7.5,Math.round((x-MV.cx)/MV.dx*2)/2));return n===0?0:n}
+  return null}
+function openMoveEdit(k,pos,startNo){
+  const SL=mvSongs(k,pos);if(!SL.length){toast('この演目のセトリがありません');return}
+  S.moves[k]=S.moves[k]||{};const M=S.moves[k][pos]=S.moves[k][pos]||{};
+  let i=Math.max(0,SL.findIndex(x=>x[0]===startNo));
+  const draw=()=>{const [no,title,unit]=SL[i];const st=M[no]||[];
+    sheet('<h2 style="font-size:20px">'+esc(shows()[k].name)+'</h2><p class="mut" style="margin-top:-4px">'+esc(pos)+'ポジの動きを登録</p>'
+     +'<div class="mvsongs">'+SL.map((x,j)=>'<button class="chip'+(j===i?' fav':'')+((M[x[0]]||[]).length?' done':'')+'" data-mvs="'+j+'">'+esc(x[0])+'</button>').join('')+'</div>'
+     +'<h3 style="margin:10px 0 2px;font-size:17px">'+esc(no+' '+title)+(unit?'<span class="mut" style="font-size:12px;font-weight:400">　ユニット曲</span>':'')+'</h3>'
+     +'<p class="mut" style="margin:0 0 4px">立つ場所を順番にタップ。番号のあいだは半分（2.5など）、両端の下の方は花道です。</p>'
+     +stageSVG([{color:MVC[0],path:true,pts:st.map((q,j)=>({x:q.x,t:j+1,big:j===st.length-1}))}],{tap:true,id:'mvStage'})
+     +'<div class="mvlist">'+(st.length?st.map((q,j)=>'<span class="chip">'+(j+1)+'. '+esc(mvLab(q.x))+(q.cue?' <b>'+esc(q.cue)+'</b>':'')+'</span>').join(''):'<span class="mut">まだありません</span>')+'</div>'
+     +'<div class="row" style="margin-top:6px">'+['サビ','2サビ','ラスサビ'].map(c=>'<button class="btn sm sub" data-cue="'+c+'"'+(st.length?'':' disabled')+'>'+c+'</button>').join('')+'</div>'
+     +'<div class="row" style="margin-top:6px"><button class="btn sm sub" id="mvUndo"'+(st.length?'':' disabled')+'>1つ戻す</button><button class="btn sm sub" id="mvClear"'+(st.length?'':' disabled')+'>この曲を消す</button></div>'
+     +'<div class="row" style="margin-top:12px"><button class="btn sub" id="mvPrev"'+(i?'':' disabled')+'>前の曲</button><button class="btn" id="mvNext">'+(i<SL.length-1?'次の曲':'終わる')+'</button></div>');
+    const save=()=>{if(!(M[no]||[]).length)delete M[no];saveMoves();draw()};
+    $('#mvStage').onclick=ev=>{const x=mvFromTap($('#mvStage'),ev);if(x==null)return;(M[no]=M[no]||[]).push({x});save()};
+    document.querySelectorAll('[data-cue]').forEach(b=>b.onclick=()=>{const q=(M[no]||[]).slice(-1)[0];if(!q)return;q.cue=q.cue===b.dataset.cue?'':b.dataset.cue;if(!q.cue)delete q.cue;save()});
+    $('#mvUndo').onclick=()=>{(M[no]||[]).pop();save()};
+    $('#mvClear').onclick=()=>{delete M[no];save()};
+    $('#mvPrev').onclick=()=>{i--;draw()};
+    $('#mvNext').onclick=()=>{if(i<SL.length-1){i++;draw()}else{closeSheet();if(!Object.keys(M).length)delete S.moves[k][pos];saveMoves();render()}};
+    document.querySelectorAll('[data-mvs]').forEach(b=>b.onclick=()=>{i=+b.dataset.mvs;draw()});
+  };draw();
+}
+// サビなどの合図で区切って、複数ポジションの時間をそろえる
+function mvAlign(lists){const G=lists.map(st=>{const g=[[]];(st||[]).forEach(q=>{g[g.length-1].push(q);if(q.cue)g.push([])});if(!g[g.length-1].length)g.pop();return g});
+  const ns=Math.max(0,...G.map(g=>g.length));const rows=[];
+  for(let s=0;s<ns;s++){const k=Math.max(1,...G.map(g=>(g[s]||[]).length));for(let j=0;j<k;j++)rows.push(G.map(g=>{const sec=g[s]||[];if(!sec.length)return null;const idx=Math.min(sec.length-1,Math.floor(j*sec.length/k));return sec[idx]}))}
+  // 区切りの前に終わった人は、直前の位置にとどまる
+  for(let r=1;r<rows.length;r++)rows[r]=rows[r].map((q,i)=>q||rows[r-1][i]);
+  return rows}
+function openMoveView(k,positions,perf){
+  const byPos={};if(perf){const r=solve(perf.members.map(canon),shows()[k]);if(r)for(const m of r.known){const a=[...r.poss[m]];if(a.length===1&&a[0])byPos[a[0]]=m}}
+  const songs=(SETLISTS[k]||[]).filter(x=>positions.some(pp=>((S.moves[k]||{})[pp]||{})[x[0]]));
+  if(!songs.length){toast('立ち位置メモがありません');return}
+  let si=0,t=0;
+  const draw=()=>{const [no,title]=songs[si];const lists=positions.map(pp=>(((S.moves[k]||{})[pp]||{})[no])||[]);const rows=mvAlign(lists);t=Math.min(t,Math.max(0,rows.length-1));
+    const who=pp=>byPos[pp]?byPos[pp]:pp+'ポジ';
+    const layers=positions.map((pp,i)=>{const seq=[];for(let r=0;r<=t;r++){const q=rows[r]&&rows[r][i];if(q&&seq[seq.length-1]!==q)seq.push(q)}
+      return {color:MVC[i%4],square:i%2===1,path:true,pts:seq.map((q,j)=>({x:q.x,t:j===seq.length-1?(lists[i].indexOf(q)+1):null,big:j===seq.length-1,dim:j!==seq.length-1}))}});
+    const cues=rows[t]?rows[t].filter(Boolean).map(q=>q.cue).filter(Boolean):[];
+    sheet('<h2 style="font-size:20px">'+esc(shows()[k].name)+'</h2>'
+     +'<div class="mvlegend">'+positions.map((pp,i)=>'<span><i style="background:'+MVC[i%4]+';border-radius:'+(i%2?'3px':'50%')+'"></i>'+esc(who(pp))+(byPos[pp]?'<small class="mut">（'+esc(pp)+'ポジ）</small>':'')+'</span>').join('')+'</div>'
+     +'<div class="mvsongs">'+songs.map((x,j)=>'<button class="chip'+(j===si?' fav':'')+'" data-vs="'+j+'">'+esc(x[0])+'</button>').join('')+'</div>'
+     +'<h3 style="margin:10px 0 0;font-size:17px">'+esc(no+' '+title)+'</h3>'
+     +'<p class="mvstep"><b>'+(rows.length?(t+1)+' / '+rows.length:'—')+'</b>'+(cues.length?' <span class="cue">'+esc([...new Set(cues)].join('・'))+'</span>':'')+'　'+positions.map((pp,i)=>{const q=rows[t]&&rows[t][i];return '<span style="color:'+MVC[i%4]+';font-weight:700">'+esc(who(pp))+' '+(q?esc(mvLab(q.x)):'—')+'</span>'}).join('　')+'</p>'
+     +stageSVG(layers)
+     +'<input type="range" id="mvT" min="0" max="'+Math.max(0,rows.length-1)+'" value="'+t+'" aria-label="曲の進み" style="width:100%;margin:6px 0">'
+     +'<div class="row"><button class="btn sub" id="mvB"'+(t?'':' disabled')+'>◀ 前</button><button class="btn" id="mvF">'+(t<rows.length-1?'次 ▶':(si<songs.length-1?'次の曲 ▶':'最初から'))+'</button></div>'
+     +'<div class="row" style="margin-top:10px">'+positions.map(pp=>'<button class="btn sm sub" data-mved="'+esc(pp)+'">'+esc(pp)+'ポジを編集</button>').join('')+'<button class="btn sm sub" id="mvClose">閉じる</button></div>');
+    $('#mvT').oninput=e=>{t=+e.target.value;draw()};
+    $('#mvB').onclick=()=>{t--;draw()};
+    $('#mvF').onclick=()=>{if(t<rows.length-1)t++;else if(si<songs.length-1){si++;t=0}else{si=0;t=0}draw()};
+    document.querySelectorAll('[data-vs]').forEach(b=>b.onclick=()=>{si=+b.dataset.vs;t=0;draw()});
+    document.querySelectorAll('[data-mved]').forEach(b=>b.onclick=()=>openMoveEdit(k,b.dataset.mved,no));
+    $('#mvClose').onclick=closeSheet;
+  };draw();
+}
+// 統計タブの「立ち位置メモ」一覧
+function moveListHTML(){
+  return Object.keys(PRESETS).filter(k=>SETLISTS[k]).map(k=>{const sh=preset(k);const M=S.moves[k]||{};
+    return '<details class="mvshow"><summary>'+esc(PRESETS[k].name)+'<span class="mut">　'+Object.keys(M).length+'ポジション登録</span></summary>'
+     +(sh.positions||[]).map(pp=>{const n=Object.keys(M[pp]||{}).length,tot=mvSongs(k,pp).length;
+       return '<div class="mvrow"><span>'+esc(pp)+'ポジ<small class="mut">　'+n+'/'+tot+'曲</small></span><span class="row" style="gap:6px">'+(n?'<button class="btn sm sub" data-mlv="'+esc(k+'|'+pp)+'">見る</button>':'')+'<button class="btn sm sub" data-mle="'+esc(k+'|'+pp)+'">'+(n?'続き・修正':'登録')+'</button></span></div>'}).join('')+'</details>'}).join('');
 }
 /* ---------- 予定 ---------- */
 function allPerfs(){return Object.keys(S.sched).sort().flatMap(d=>S.sched[d])}
@@ -564,6 +668,8 @@ function setStatus(id,st){const a={...app(id)};a.status=a.status===st?'':st;
 document.addEventListener('click',e=>{const b=e.target.closest('.seg button[data-id]');if(!b)return;setStatus(b.dataset.id,b.dataset.s)});
 $('#schedList').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mvpos){const pf=findPerf(b.dataset.mvperf);const pp=b.dataset.mvpos;if(Object.keys((S.moves[pf.showKey]||{})[pp]||{}).length)openMoveView(pf.showKey,[pp],pf);else openMoveEdit(pf.showKey,pp);return}
+  if(b.dataset.mvfav){const pf=findPerf(b.dataset.mvperf);openMoveView(pf.showKey,b.dataset.mvfav.split('|'),pf);return}
   if(b.dataset.pos){const box=document.querySelector('[data-posbox="'+CSS.escape(b.dataset.pos)+'"]');box.hidden=!box.hidden;if(!box.hidden){openPos.add(b.dataset.pos);box.innerHTML=posHTML(findPerf(b.dataset.pos))}else openPos.delete(b.dataset.pos)}
   if(b.dataset.rec)openRec(null,b.dataset.rec);
   if(b.dataset.addapp)openApp(null,b.dataset.addapp);
@@ -960,6 +1066,7 @@ function renderStats(){
    +rateTbl('年ごとの当選率',grp(a=>a.date.slice(0,4)+'年'),Object.keys(grp(a=>a.date.slice(0,4)+'年')).sort().reverse())
    +rateTbl('月別の当選率',grp(a=>a.date.slice(0,7)),Object.keys(grp(a=>a.date.slice(0,7))).sort())
    +(favs.length?rateTbl('推しメン出演公演の当選率',grp(a=>favs.filter(m=>isAll(a.members)||(a.members||[]).includes(m)))):'')
+   +'<div class="card"><h3>立ち位置メモ</h3><p class="mut">演目のポジションごとに、曲の中の動きを登録できます。予定の「ポジション」からも開けます。</p><div id="mvList">'+moveListHTML()+'</div></div>'
    +'<div class="card"><h3>座った席・座席メモ</h3><p class="mut">色が濃いほどよく座った席。席をタップするとメモを書けます（水色の点はメモあり）</p><div class="seatwrap" id="statSeats">'+seatSVG(null,seats)+'</div>'
    +(()=>{const N=S.meta.seatNotes||{};const ks=Object.keys(N).sort((a,b)=>{const p=x=>/^\d+-\d+$/.test(x)?x.split('-').map(Number):[99,0];const A=p(a),B=p(b);return A[0]-B[0]||A[1]-B[1]||a.localeCompare(b)});
       return ks.length?'<div class="snList">'+ks.map(k=>'<button class="snItem" data-sn="'+esc(k)+'"><b>'+esc(seatName(k))+'</b><span>'+esc(N[k])+'</span></button>').join('')+'</div>':''})()+'</div>'
@@ -969,6 +1076,7 @@ function renderStats(){
    +(()=>{const A=areaStats(R);return '<div class="card"><h3>エリア別の割合</h3>'+(A.tot?AREA_ORDER.map(a=>{const v=A.o[a]||0;return '<div class="bar" style="grid-template-columns:8.5em 1fr 5.5em"><span>'+a+'</span><i style="width:'+(v?Math.max(2,v/A.tot*100):0)+'%"></i><span>'+Math.round(v/A.tot*100)+'%（'+v+'）</span></div>'}).join('')+'<p class="mut">最前列（1列）：'+A.front+'回</p>':'<p class="mut">座席の記録がまだありません。</p>')+'</div>'})()
    +(()=>{const L=showCounts(R).filter(([n,c])=>c>0||PRESETS[keyOfName(n)]);const m=Math.max(1,...L.map(x=>x[1]));return '<div class="card"><h3>演目ごとの観覧回数</h3>'+L.map(([n,v])=>'<div class="bar" style="grid-template-columns:minmax(0,11em) 1fr 3em"><span>'+esc(n)+'</span><i style="width:'+(v?Math.max(2,v/m*100):0)+'%"></i><span>'+v+'回</span></div>').join('')+'</div>'})()
    +'<div class="card"><h3>演目別の当選率</h3>'+(Object.keys(per).length?'<table class="t"><tr><th>演目</th><th class="n">観覧</th><th class="n">当選率</th></tr>'+Object.entries(per).map(([k,v])=>'<tr><td>'+esc(shows()[k]?.name||'不明')+'</td><td class="n">'+v.v+'</td><td class="n">'+(v.w+v.l?Math.round(v.w/(v.w+v.l)*100)+'%':'—')+'</td></tr>').join('')+'</table>':'<p class="mut">データがまだありません。</p>')+'</div>';
+  $('#mvList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mle){const [k,pp]=b.dataset.mle.split('|');openMoveEdit(k,pp)}if(b.dataset.mlv){const [k,pp]=b.dataset.mlv.split('|');openMoveView(k,[pp],null)}};
   $('#statSeats').onclick=e=>{const g=e.target.closest('[data-seat]');if(g)openSeatNote(g.dataset.seat)};
   document.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>openSeatNote(b.dataset.sn));
 }
