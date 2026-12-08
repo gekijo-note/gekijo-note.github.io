@@ -66,6 +66,7 @@ nav.tabs button.on{color:var(--pink);box-shadow:inset 0 3px 0 var(--pink)}
 .pos table{border-collapse:collapse;width:100%;font-size:14px}.pos td:last-child{white-space:nowrap;text-align:right;width:1%}.pos td .chip{white-space:nowrap}.pos td{padding:4px 6px;border-bottom:1px solid var(--line)}
 .amb{color:var(--mut)}
 .stage{width:100%;max-width:520px;display:block;margin:4px auto;touch-action:manipulation}
+.mvwho{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}.mvwho .who{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:14px}.mvwho .who i{width:12px;height:12px;background:var(--c);display:inline-block}.mvwho .who small{font-weight:400;color:var(--mut);font-size:12px}.mvwho .who.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}.mvwho .who:disabled{opacity:.45}
 .mvhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.xbtn{flex:0 0 auto;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1}
 .mvpad{display:flex;flex-direction:column;gap:6px;margin-top:8px}.mvpad .pr{display:flex;gap:4px;align-items:center}.mvpad .pc{justify-content:center}.mvpad .pl{flex:0 0 3.4em;font-size:12px;font-weight:700;color:var(--mut)}.mvpad .pn{flex:1 1 0;min-width:0;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:16px;padding:0}.mvpad .pn.wide{flex:0 1 auto;padding:0 14px}.mvpad .pn.on{background:var(--pink);border-color:var(--pink);color:#fff}.mvpad .pn:active{background:var(--pk3)}
 .mvb{margin-left:0;display:block;margin-top:4px;font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:4px 10px;min-height:32px}.mvb.on{background:var(--pk3);border-color:var(--pink);color:var(--pink);font-weight:700}
@@ -512,8 +513,10 @@ function posHTML(p){
   const SL=SETLISTS[p.showKey];const who=pp=>byPos[pp]?esc(byPos[pp]):'<span class="amb">'+esc(pp)+'ポジ</span>';
   const setl=SL?'<details class="setl"><summary>曲ごとの出演を見る</summary><ol>'+SL.map(x=>'<li><b>'+esc(x[0])+'</b> '+esc(x[1])+'<div class="mut">'+(x[2]?x[2].split(',').map(q=>{const pp=r.P.find(z=>norm(z)===norm(q))||q;return who(pp)}).join('・'):'全員')+'</div></li>').join('')+'</ol></details>':'';
   const favPos=r.P.filter(pp=>byPos[pp]&&S.meta.favs.includes(byPos[pp])&&Object.keys((S.moves[p.showKey]||{})[pp]||{}).length);
+  const favAll=r.P.filter(pp=>byPos[pp]&&S.meta.favs.includes(byPos[pp]));
+  const favEdit=favAll.length>1?'<button class="btn sm sub" data-mvfaved="'+esc(favAll.join('|'))+'" data-mvperf="'+esc(p.id)+'" style="margin:0 0 8px">推しメンの動きをまとめて登録</button>':'';
   const favBtn=favPos.length?'<button class="btn sm" data-mvfav="'+esc(favPos.join('|'))+'" data-mvperf="'+esc(p.id)+'" style="margin-bottom:8px">推しメンの動きを見る（'+favPos.map(pp=>esc(byPos[pp])).join('・')+'）</button>':'';
-  return favBtn+'<p class="mut" style="margin:0 0 6px">ポジション名の下、そのポジションが出るユニット曲です（全員曲は省略）。</p><table>'+rows+'</table>'+setl+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
+  return '<div class="row" style="gap:6px">'+favBtn+favEdit+'</div><p class="mut" style="margin:0 0 6px">ポジション名の下、そのポジションが出るユニット曲です（全員曲は省略）。</p><table>'+rows+'</table>'+setl+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
 }
 
 /* ---------- 立ち位置メモ（演目×ポジション×曲） ---------- */
@@ -541,41 +544,55 @@ function mvFromTap(svg,ev){const r=svg.getBoundingClientRect();const x=20+(ev.cl
   if(x>=96&&x<=544&&y<=236)return Math.max(-7.5,Math.min(7.5,Math.round((x-320)/30*2)/2));
   if(y>230&&(x<120||x>520)){let best=null,bd=1e9;for(let a=8;a<=12;a+=0.5){const v=x<320?-a:a;const [px,py]=mvXY(v);const d=(px-x)**2+(py-y)**2;if(d<bd){bd=d;best=v}}return bd<45*45?best:null}
   return null}
-function openMoveEdit(k,pos,startNo){
-  const SL=mvSongs(k,pos);if(!SL.length){toast('この演目のセトリがありません');return}
-  S.moves[k]=S.moves[k]||{};const M=S.moves[k][pos]=S.moves[k][pos]||{};
-  let i=Math.max(0,SL.findIndex(x=>x[0]===startNo));let half=false;
-  const finish=()=>{closeSheet();if(!Object.keys(M).length)delete S.moves[k][pos];saveMoves();render()};
+function openMoveEdit(k,posArg,startNo){
+  const PS=[].concat(posArg);
+  const SL=(SETLISTS[k]||[]).filter(x=>PS.some(pp=>mvSongs(k,pp).includes(x)));if(!SL.length){toast('この演目のセトリがありません');return}
+  S.moves[k]=S.moves[k]||{};const MM=PS.map(pp=>S.moves[k][pp]=S.moves[k][pp]||{});
+  let i=Math.max(0,SL.findIndex(x=>x[0]===startNo));let a=0;let copyArm=false;
+  const inSong=(pi,x)=>mvSongs(k,PS[pi]).includes(x);
+  const finish=()=>{closeSheet();PS.forEach((pp,pi)=>{if(!Object.keys(MM[pi]).length)delete S.moves[k][pp]});saveMoves();render()};
   const pad=()=>{const b=v=>'<button class="pn" data-n="'+v+'">'+Math.abs(v)+'</button>';const hv=n=>half?n-0.5:n;
     return '<div class="mvpad"><div class="pr"><span class="pl">下手</span>'+[7,6,5,4,3,2,1].map(n=>b(-hv(n))).join('')+'</div>'
      +'<div class="pr pc">'+(half?'':'<button class="pn wide" data-n="0">0（センター）</button>')+'<button class="pn wide'+(half?' on':'')+'" id="mvHalf" aria-pressed="'+half+'">'+(half?'半分の位置を表示中':'.5（半分の位置）')+'</button></div>'
      +'<div class="pr"><span class="pl">上手</span>'+[1,2,3,4,5,6,7].map(n=>b(hv(n))).join('')+'</div>'
      +'<div class="pr"><span class="pl">下花道</span>'+[8,9,10,11,12].map(n=>b(-hv(n))).join('')+'</div>'
      +'<div class="pr"><span class="pl">上花道</span>'+[8,9,10,11,12].map(n=>b(hv(n))).join('')+'</div></div>'};
-  const draw=()=>{const [no,title,unit]=SL[i];const st=M[no]||[];const sy=$('#sheet').classList.contains('on')?$('#sheet').scrollTop:0;
-    sheet('<div class="mvhead"><div><h2 style="font-size:20px;margin:0">'+esc(shows()[k].name)+'</h2><p class="mut" style="margin:0">'+esc(pos)+'ポジの動きを登録</p></div><button class="xbtn" id="mvX" aria-label="閉じる">×</button></div>'
-     +'<div class="mvsongs">'+SL.map((x,j)=>'<button class="chip'+(j===i?' fav':'')+((M[x[0]]||[]).length?' done':'')+'" data-mvs="'+j+'">'+esc(x[0])+'</button>').join('')+'</div>'
+  let half=false;
+  const draw=()=>{const cur=SL[i];const [no,title,unit]=cur;
+    if(!inSong(a,cur)){const f=PS.findIndex((pp,pi)=>inSong(pi,cur));if(f>=0)a=f}
+    const st=MM[a][no]||[];const can=inSong(a,cur);const sy=$('#sheet').classList.contains('on')?$('#sheet').scrollTop:0;
+    const multi=PS.length>1;
+    const layers=PS.map((pp,pi)=>({color:MVC[pi%4],square:pi%2===1,path:true,faint:pi!==a,pts:(MM[pi][no]||[]).map((q,j,arr)=>({x:q.x,t:pi===a||!multi?j+1:null,big:pi===a&&j===arr.length-1,dim:pi!==a}))})).filter((L,pi)=>inSong(pi,cur));
+    sheet('<div class="mvhead"><div><h2 style="font-size:20px;margin:0">'+esc(shows()[k].name)+'</h2><p class="mut" style="margin:0">'+(multi?'まとめて動きを登録':esc(PS[0])+'ポジの動きを登録')+'</p></div><button class="xbtn" id="mvX" aria-label="閉じる">×</button></div>'
+     +(multi?'<div class="mvwho">'+PS.map((pp,pi)=>{const on=inSong(pi,cur);const n=(MM[pi][no]||[]).length;return '<button class="who'+(pi===a?' on':'')+'" data-who="'+pi+'"'+(on?'':' disabled')+' style="--c:'+MVC[pi%4]+'"><i style="border-radius:'+(pi%2?'3px':'50%')+'"></i>'+esc(pp)+'ポジ<small>'+(on?n+'個':'この曲は出ない')+'</small></button>'}).join('')+'</div>':'')
+     +'<div class="mvsongs">'+SL.map((x,j)=>'<button class="chip'+(j===i?' fav':'')+(PS.some((pp,pi)=>(MM[pi][x[0]]||[]).length)?' done':'')+'" data-mvs="'+j+'">'+esc(x[0])+'</button>').join('')+'</div>'
      +'<h3 style="margin:10px 0 2px;font-size:17px">'+esc(no+' '+title)+(unit?'<span class="mut" style="font-size:12px;font-weight:400">　ユニット曲</span>':'')+'</h3>'
-     +'<p class="mut" style="margin:0 0 4px">立つ場所を、下の番号ボタンで順番に押してください（ステージの図を直接タップしてもOK）。2.5などは「.5」を押すと選べます。</p>'
-     +stageSVG([{color:MVC[0],path:true,pts:st.map((q,j)=>({x:q.x,t:j+1,big:j===st.length-1}))}],{tap:true,id:'mvStage'})
+     +'<p class="mut" style="margin:0 0 4px">'+(multi?'<b style="color:'+MVC[a%4]+'">'+esc(PS[a])+'ポジ</b>を入力中。上の名前を押すと入力する人を切り替えられます。':'立つ場所を、下の番号ボタンで順番に押してください（ステージの図を直接タップしてもOK）。2.5などは「.5」を押すと選べます。')+'</p>'
+     +stageSVG(layers,{tap:true,id:'mvStage'})
      +'<div class="mvlist">'+(st.length?st.map((q,j)=>'<span class="chip">'+(j+1)+'. '+esc(mvLab(q.x))+(q.cue?' <b>'+esc(q.cue)+'</b>':'')+'</span>').join(''):'<span class="mut">まだありません</span>')+'</div>'
      +pad()
      +'<div class="row" style="margin-top:6px">'+['サビ','2サビ','ラスサビ'].map(c=>'<button class="btn sm sub" data-cue="'+c+'"'+(st.length?'':' disabled')+'>'+c+'</button>').join('')+'</div>'
-     +'<div class="row" style="margin-top:6px"><button class="btn sm sub" id="mvUndo"'+(st.length?'':' disabled')+'>1つ戻す</button><button class="btn sm sub" id="mvClear"'+(st.length?'':' disabled')+'>この曲を消す</button></div>'
+     +'<div class="row" style="margin-top:6px"><button class="btn sm sub" id="mvUndo"'+(st.length?'':' disabled')+'>1つ戻す</button><button class="btn sm sub" id="mvClear"'+(st.length?'':' disabled')+'>この曲を消す</button>'
+     +(multi?'<button class="btn sm sub" id="mvCopy"'+(st.length?'':' disabled')+'>'+(copyArm?'上書きしてコピーする':'ほかの人に同じ動きをコピー')+'</button>':'')+'</div>'
      +'<div class="row" style="margin-top:12px"><button class="btn sub" id="mvPrev"'+(i?'':' disabled')+'>前の曲</button><button class="btn" id="mvNext">'+(i<SL.length-1?'次の曲':'終わる')+'</button><button class="btn sub" id="mvDone">閉じる</button></div>');
     $('#sheet').scrollTop=sy;
-    const add=x=>{(M[no]=M[no]||[]).push({x});half=false;save()};
+    const M=MM[a];
+    const save=()=>{if(!(M[no]||[]).length)delete M[no];saveMoves();draw()};
+    const add=x=>{if(!can)return;(M[no]=M[no]||[]).push({x});half=false;copyArm=false;save()};
     document.querySelectorAll('.mvpad [data-n]').forEach(b=>b.onclick=()=>add(+b.dataset.n));
     $('#mvHalf').onclick=()=>{half=!half;draw()};
     $('#mvX').onclick=finish;$('#mvDone').onclick=finish;
-    const save=()=>{if(!(M[no]||[]).length)delete M[no];saveMoves();draw()};
     $('#mvStage').onclick=ev=>{const x=mvFromTap($('#mvStage'),ev);if(x==null)return;add(x)};
+    document.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{a=+b.dataset.who;copyArm=false;draw()});
     document.querySelectorAll('[data-cue]').forEach(b=>b.onclick=()=>{const q=(M[no]||[]).slice(-1)[0];if(!q)return;q.cue=q.cue===b.dataset.cue?'':b.dataset.cue;if(!q.cue)delete q.cue;save()});
     $('#mvUndo').onclick=()=>{(M[no]||[]).pop();save()};
     $('#mvClear').onclick=()=>{delete M[no];save()};
-    $('#mvPrev').onclick=()=>{i--;draw()};
-    $('#mvNext').onclick=()=>{if(i<SL.length-1){i++;$('#sheet').scrollTop=0;draw()}else finish()};
-    document.querySelectorAll('[data-mvs]').forEach(b=>b.onclick=()=>{i=+b.dataset.mvs;draw()});
+    if($('#mvCopy'))$('#mvCopy').onclick=()=>{const others=PS.map((pp,pi)=>pi).filter(pi=>pi!==a&&inSong(pi,cur));if(!others.length){toast('この曲に出るほかの人がいません');return}
+      if(!copyArm&&others.some(pi=>(MM[pi][no]||[]).length)){copyArm=true;draw();toast('ほかの人の入力があります。もう一度押すと上書きします');return}
+      others.forEach(pi=>{MM[pi][no]=JSON.parse(JSON.stringify(M[no]))});copyArm=false;saveMoves();draw();toast('ほかの人にコピーしました')};
+    $('#mvPrev').onclick=()=>{i--;copyArm=false;draw()};
+    $('#mvNext').onclick=()=>{if(i<SL.length-1){i++;copyArm=false;$('#sheet').scrollTop=0;draw()}else finish()};
+    document.querySelectorAll('[data-mvs]').forEach(b=>b.onclick=()=>{i=+b.dataset.mvs;copyArm=false;draw()});
   };draw();
 }
 // サビなどの合図で区切って、複数ポジションの時間をそろえる
@@ -604,13 +621,13 @@ function openMoveView(k,positions,perf){
      +stageSVG(layers)
      +'<input type="range" id="mvT" min="0" max="'+Math.max(0,rows.length-1)+'" value="'+t+'" aria-label="曲の進み" style="width:100%;margin:6px 0">'
      +'<div class="row"><button class="btn sub" id="mvB"'+(t?'':' disabled')+'>◀ 前</button><button class="btn" id="mvF">'+(t<rows.length-1?'次 ▶':(si<songs.length-1?'次の曲 ▶':'最初から'))+'</button></div>'
-     +'<div class="row" style="margin-top:10px">'+positions.map(pp=>'<button class="btn sm sub" data-mved="'+esc(pp)+'">'+esc(pp)+'ポジを編集</button>').join('')+'<button class="btn sm sub" id="mvClose">閉じる</button></div>');
+     +'<div class="row" style="margin-top:10px"><button class="btn sm sub" id="mvEd">'+(positions.length>1?'まとめて編集':esc(positions[0])+'ポジを編集')+'</button><button class="btn sm sub" id="mvClose">閉じる</button></div>');
     $('#sheet').scrollTop=sy;$('#mvX').onclick=closeSheet;
     $('#mvT').oninput=e=>{t=+e.target.value;draw()};
     $('#mvB').onclick=()=>{t--;draw()};
     $('#mvF').onclick=()=>{if(t<rows.length-1)t++;else if(si<songs.length-1){si++;t=0}else{si=0;t=0}draw()};
     document.querySelectorAll('[data-vs]').forEach(b=>b.onclick=()=>{si=+b.dataset.vs;t=0;draw()});
-    document.querySelectorAll('[data-mved]').forEach(b=>b.onclick=()=>openMoveEdit(k,b.dataset.mved,no));
+    $('#mvEd').onclick=()=>openMoveEdit(k,positions,no);
     $('#mvClose').onclick=closeSheet;
   };draw();
 }
@@ -619,7 +636,7 @@ function moveListHTML(){
   return Object.keys(PRESETS).filter(k=>SETLISTS[k]).map(k=>{const sh=preset(k);const M=S.moves[k]||{};
     return '<details class="mvshow"><summary>'+esc(PRESETS[k].name)+'<span class="mut">　'+Object.keys(M).length+'ポジション登録</span></summary>'
      +(sh.positions||[]).map(pp=>{const n=Object.keys(M[pp]||{}).length,tot=mvSongs(k,pp).length;
-       return '<div class="mvrow"><span>'+esc(pp)+'ポジ<small class="mut">　'+n+'/'+tot+'曲</small></span><span class="row" style="gap:6px">'+(n?'<button class="btn sm sub" data-mlv="'+esc(k+'|'+pp)+'">見る</button>':'')+'<button class="btn sm sub" data-mle="'+esc(k+'|'+pp)+'">'+(n?'続き・修正':'登録')+'</button></span></div>'}).join('')+'</details>'}).join('');
+       return '<div class="mvrow"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-mck="'+esc(k+'|'+pp)+'" style="width:22px;height:22px">'+esc(pp)+'ポジ<small class="mut">　'+n+'/'+tot+'曲</small></label><span class="row" style="gap:6px">'+(n?'<button class="btn sm sub" data-mlv="'+esc(k+'|'+pp)+'">見る</button>':'')+'<button class="btn sm sub" data-mle="'+esc(k+'|'+pp)+'">'+(n?'続き・修正':'登録')+'</button></span></div>'}).join('')+'<button class="btn sm" data-mmulti="'+esc(k)+'" style="margin:8px 0">チェックしたポジションをまとめて登録</button></details>'}).join('');
 }
 /* ---------- 予定 ---------- */
 function allPerfs(){return Object.keys(S.sched).sort().flatMap(d=>S.sched[d])}
@@ -684,6 +701,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.seg button[data
 $('#schedList').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mvpos){const pf=findPerf(b.dataset.mvperf);const pp=b.dataset.mvpos;if(Object.keys((S.moves[pf.showKey]||{})[pp]||{}).length)openMoveView(pf.showKey,[pp],pf);else openMoveEdit(pf.showKey,pp);return}
+  if(b.dataset.mvfaved){const pf=findPerf(b.dataset.mvperf);openMoveEdit(pf.showKey,b.dataset.mvfaved.split('|'));return}
   if(b.dataset.mvfav){const pf=findPerf(b.dataset.mvperf);openMoveView(pf.showKey,b.dataset.mvfav.split('|'),pf);return}
   if(b.dataset.pos){const box=document.querySelector('[data-posbox="'+CSS.escape(b.dataset.pos)+'"]');box.hidden=!box.hidden;if(!box.hidden){openPos.add(b.dataset.pos);box.innerHTML=posHTML(findPerf(b.dataset.pos))}else openPos.delete(b.dataset.pos)}
   if(b.dataset.rec)openRec(null,b.dataset.rec);
@@ -1095,7 +1113,7 @@ function renderStats(){
    +(()=>{const A=areaStats(R);return '<div class="card"><h3>エリア別の割合</h3>'+(A.tot?AREA_ORDER.map(a=>{const v=A.o[a]||0;return '<div class="bar" style="grid-template-columns:8.5em 1fr 5.5em"><span>'+a+'</span><i style="width:'+(v?Math.max(2,v/A.tot*100):0)+'%"></i><span>'+Math.round(v/A.tot*100)+'%（'+v+'）</span></div>'}).join('')+'<p class="mut">最前列（1列）：'+A.front+'回</p>':'<p class="mut">座席の記録がまだありません。</p>')+'</div>'})()
    +(()=>{const L=showCounts(R).filter(([n,c])=>c>0||PRESETS[keyOfName(n)]);const m=Math.max(1,...L.map(x=>x[1]));return '<div class="card"><h3>演目ごとの観覧回数</h3>'+L.map(([n,v])=>'<div class="bar" style="grid-template-columns:minmax(0,11em) 1fr 3em"><span>'+esc(n)+'</span><i style="width:'+(v?Math.max(2,v/m*100):0)+'%"></i><span>'+v+'回</span></div>').join('')+'</div>'})()
    +'<div class="card"><h3>演目別の当選率</h3>'+(Object.keys(per).length?'<table class="t"><tr><th>演目</th><th class="n">観覧</th><th class="n">当選率</th></tr>'+Object.entries(per).map(([k,v])=>'<tr><td>'+esc(shows()[k]?.name||'不明')+'</td><td class="n">'+v.v+'</td><td class="n">'+(v.w+v.l?Math.round(v.w/(v.w+v.l)*100)+'%':'—')+'</td></tr>').join('')+'</table>':'<p class="mut">データがまだありません。</p>')+'</div>';
-  $('#mvList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mle){const [k,pp]=b.dataset.mle.split('|');openMoveEdit(k,pp)}if(b.dataset.mlv){const [k,pp]=b.dataset.mlv.split('|');openMoveView(k,[pp],null)}};
+  $('#mvList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mmulti){const k=b.dataset.mmulti;const ps=[...document.querySelectorAll('[data-mck]:checked')].map(c=>c.dataset.mck.split('|')).filter(x=>x[0]===k).map(x=>x[1]);if(!ps.length){toast('ポジションにチェックを付けてください');return}openMoveEdit(k,ps);return}if(b.dataset.mle){const [k,pp]=b.dataset.mle.split('|');openMoveEdit(k,pp)}if(b.dataset.mlv){const [k,pp]=b.dataset.mlv.split('|');openMoveView(k,[pp],null)}};
   $('#statSeats').onclick=e=>{const g=e.target.closest('[data-seat]');if(g)openSeatNote(g.dataset.seat)};
   document.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>openSeatNote(b.dataset.sn));
 }
