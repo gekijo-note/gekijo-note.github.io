@@ -934,6 +934,7 @@ function renderStats(){
    +(win&&!lose?'<p class="mut">落選の記録がないため、当選率は100%になります。落選も記録すると実際の当選率が出ます。</p>':'')
    +rateTbl('応募枠別の当選率（枠ごと）',grp(a=>a.frame||null,RAW),FRAMES)
    +'<div class="card"><h3>入場順（ビンゴ）の出現回数</h3>'+(ords.length?(()=>{const c=Array(25).fill(0);ords.forEach(x=>{if(x>=1&&x<=24)c[x]++});const mx=Math.max(1,...c);return c.slice(1).map((v,i)=>'<div class="bar" style="grid-template-columns:3.5em 1fr 2.5em"><span>'+(i+1)+'順</span><i style="width:'+(v?Math.max(3,v/mx*100):0)+'%"></i><span>'+v+'</span></div>').join('')})():'<p class="mut">入場順の記録がまだありません。</p>')+'</div>'
+   +rateTbl('年ごとの当選率',grp(a=>a.date.slice(0,4)+'年'),Object.keys(grp(a=>a.date.slice(0,4)+'年')).sort().reverse())
    +rateTbl('月別の当選率',grp(a=>a.date.slice(0,7)),Object.keys(grp(a=>a.date.slice(0,7))).sort())
    +(favs.length?rateTbl('推しメン出演公演の当選率',grp(a=>favs.filter(m=>isAll(a.members)||(a.members||[]).includes(m)))):'')
    +'<div class="card"><h3>座った席</h3><p class="mut">色が濃いほどよく座った席</p><div class="seatwrap">'+seatSVG(null,seats)+'</div></div>'
