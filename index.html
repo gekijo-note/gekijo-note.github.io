@@ -331,6 +331,10 @@ const newKey=()=>'a-'+Date.now().toString(36)+Math.random().toString(36).slice(2
 const STS=['応募中','当選','お見送り','落選'];const isWin=s=>s==='当選'||s==='お見送り';const decided=s=>isWin(s)||s==='落選';
 const appName=a=>a.event?(a.title||'（イベント名なし）'):(shows()[a.showKey]?.name||'（公演名なし）');
 const STS_ALL=STS;const won=isWin;
+// 公演ごとにまとめる：どれか1つの枠で当たれば当選、結果待ちが残っていれば結果待ち、全部外れたら落選
+function byPerf(L){const g={};L.forEach(a=>{const k=a.perfId||(a.date+'_'+(a.time||'')+'_'+(a.showKey||''));(g[k]=g[k]||[]).push(a)});
+  return Object.values(g).map(as=>{const st=as.some(a=>a.status==='当選')?'当選':as.some(a=>a.status==='お見送り')?'お見送り':as.some(a=>a.status==='応募中')?'応募中':as.some(a=>a.status==='落選')?'落選':'';
+    return {...as[0],status:st,frames:as.map(a=>a.frame).filter(Boolean)}})}
 const stLabel=o=>o==='お見送り'?'お見送り当選':o==='期限切れ'?'支払期限切れ':o;
 const FRAMES=['一般枠','映像倉庫会員枠','柱の会 会員枠','ファミリー・カップル枠','女性・小中学生枠','メンバーFC枠','100発98中権利','お見送り会参加権付きロビー観覧チケット'];
 const seg=(id,st)=>'<div class="seg" role="group" aria-label="応募状況">'+STS.map(o=>'<button data-id="'+esc(id)+'" data-s="'+o+'" class="'+(o===st?'on':'')+'" aria-pressed="'+(o===st)+'">'+o+'</button>').join('')+'</div>';
@@ -836,10 +840,10 @@ $('#appFile').onchange=async e=>{const files=[...e.target.files];e.target.value=
   try{reviewHistory(await readHistory(files))}catch(err){console.error(err);$('#st').textContent='この端末に保存';toast('読み取りに失敗しました。通信状況を確認してください')}};
 const rate=(w,l)=>w+l?Math.round(w/(w+l)*100)+'%':'—';
 function renderApps(){
-  const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));const T=L.filter(a=>!a.event);
+  const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));const T=byPerf(L.filter(a=>!a.event));
   const w=T.filter(a=>a.status==='当選').length,o=T.filter(a=>a.status==='お見送り').length,l=T.filter(a=>a.status==='落選').length,p=T.filter(a=>a.status==='応募中').length,x=T.filter(a=>a.status==='期限切れ').length;
   const E=L.filter(a=>a.event),ew=E.filter(a=>won(a.status)).length,el=E.filter(a=>a.status==='落選').length;
-  $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o,l)+'</b>当選率（お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div>'+'</div>'
+  $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o,l)+'</b>当選率（公演ごと・お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div>'+'</div>'
    +(L.length?L.map(a=>{const dl=dLabel(a.date);return '<article class="card appi"><div><div class="mut">'+(a.event?'<span class="chip">ライブ・イベント</span> ':'')+dl.y+'/'+dl.md+(a.dateGuess?'ごろ（推定）':'('+dl.wd+') '+esc(a.time||''))+'</div><strong>'+esc(appName(a))+'</strong>'
      +(a.frame?'<div class="mut">'+esc(a.frame)+'</div>':'')+(a.ticket?'<div>チケット番号 <strong>'+esc(a.ticket)+'</strong></div>':'')+(a.memo?'<div class="mut">'+esc(a.memo)+'</div>':'')
      +(a.virtual?'<div style="margin-top:6px"><span class="chip tag">'+(a.status==='お見送り'?'お見送り当選':'当選')+'</span><span class="mut">観覧記録から</span></div></div><button class="btn sm sub" data-ropen="'+esc(a.rec)+'">記録を開く</button></article>'
@@ -860,7 +864,7 @@ const LIGHT={ink:'#2b0d1e',bg:'#ffffff',pk2:'#ffd9ea',pk3:'#fff0f6',pink:'#e4007
 function svgImg(svg){return new Promise((res,rej)=>{svg=svg.replace(/var\(--(\w+)\)/g,(_,k)=>LIGHT[k]||'#000').replace('<svg ','<svg width="604" height="616" ');const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
 async function makeShareImage(year){
   const R=Object.values(S.recs).filter(r=>r.date&&(!year||r.date.startsWith(year)));
-  const AL=appList().filter(a=>!a.event&&(!year||(a.date||'').startsWith(year)));
+  const AL=byPerf(appList().filter(a=>!a.event&&(!year||(a.date||'').startsWith(year))));
   const win=AL.filter(a=>isWin(a.status)).length,lose=AL.filter(a=>a.status==='落選').length;
   const ords=R.map(r=>+r.order).filter(x=>x>0);
   const seats={};R.forEach(r=>{if(r.seat)seats[r.seat]=(seats[r.seat]||0)+1});
@@ -877,7 +881,7 @@ async function makeShareImage(year){
   g.fillStyle='#e4007f';g.fillRect(0,0,W,210);
   g.fillStyle='#fff';g.font=F(700,30);g.fillText('劇場ノート',64,72);
   g.font=F(700,64);g.fillText(year?year+'年の劇場まとめ':'これまでの劇場まとめ',64,160);
-  const kp=[[R.length+'回','観覧回数'],[win+lose?Math.round(win/(win+lose)*100)+'%':'—','当選率'+(win+lose?'（'+win+'/'+(win+lose)+'）':'')],[ords.length?(ords.reduce((a,b)=>a+b,0)/ords.length).toFixed(1)+'順':'—','平均入場順'],[bd+'回','生誕祭に参加']];
+  const kp=[[R.length+'回','観覧回数'],[win+lose?Math.round(win/(win+lose)*100)+'%':'—','当選率（公演ごと）'+(win+lose?'（'+win+'/'+(win+lose)+'）':'')],[ords.length?(ords.reduce((a,b)=>a+b,0)/ords.length).toFixed(1)+'順':'—','平均入場順'],[bd+'回','生誕祭に参加']];
   kp.forEach(([v,l],i)=>{const x=64+(i%2)*484,y=250+Math.floor(i/2)*176;g.fillStyle='#fff';g.strokeStyle='#f2cfe0';g.lineWidth=3;g.beginPath();g.roundRect(x,y,468,150,24);g.fill();g.stroke();
     g.fillStyle='#e4007f';g.font=F(700,64);g.fillText(v,x+32,y+82);g.fillStyle='#86566e';g.font=F(400,28);g.fillText(l,x+32,y+126)});
   let y=660;g.fillStyle='#2b0d1e';g.font=F(700,36);g.fillText('よく観たメンバー',64,y);
@@ -908,9 +912,9 @@ $('#shSave').onclick=async()=>{if(!shareBlob)return;const name='gekijo-note-'+($
 $('#shBtn').onclick=doShareImage;$('#shYear').onchange=()=>{$('#shPrev').innerHTML='';$('#shSave').hidden=true};
 /* ---------- 統計 ---------- */
 function renderStats(){
-  const R=Object.values(S.recs);const AL=appList().filter(a=>!a.event);
+  const R=Object.values(S.recs);const RAW=appList().filter(a=>!a.event);const AL=byPerf(RAW);
   const win=AL.filter(a=>won(a.status)).length,lose=AL.filter(a=>a.status==='落選').length,omi=AL.filter(a=>a.status==='お見送り').length;
-  const grp=(f)=>{const o={};AL.forEach(a=>{if(!decided(a.status))return;[].concat(f(a)).forEach(k=>{if(k==null)return;o[k]=o[k]||{w:0,l:0};won(a.status)?o[k].w++:o[k].l++})});return o};
+  const grp=(f,src)=>{const o={};(src||AL).forEach(a=>{if(!decided(a.status))return;[].concat(f(a)).forEach(k=>{if(k==null)return;o[k]=o[k]||{w:0,l:0};won(a.status)?o[k].w++:o[k].l++})});return o};
   const rateTbl=(title,o,order)=>{const ks=order?order.filter(k=>o[k]):Object.keys(o).sort((a,b)=>(o[b].w+o[b].l)-(o[a].w+o[a].l));
     return '<div class="card"><h3>'+title+'</h3>'+(ks.length?ks.map(k=>{const v=o[k];const r=v.w/(v.w+v.l);return '<div class="bar" style="grid-template-columns:8em 1fr 6.5em"><span>'+esc(k)+'</span><i style="width:'+Math.max(2,r*100)+'%"></i><span>'+Math.round(r*100)+'%（'+v.w+'/'+(v.w+v.l)+'）</span></div>'}).join(''):'<p class="mut">当落の結果がまだありません。</p>')+'</div>'};
   const favs=S.meta.favs;
@@ -924,11 +928,11 @@ function renderStats(){
   const byOrd=R.filter(r=>r.order&&r.seat).sort((a,b)=>a.order-b.order);
   $('#statBody').innerHTML='<h2 style="font-size:24px;margin-bottom:10px">統計</h2><div class="kpi">'
    +'<div><b>'+R.length+'</b>観覧回数</div>'
-   +'<div><b>'+(win+lose?Math.round(win/(win+lose)*100)+'%':'—')+'</b>当選率（'+win+'当選'+(omi?'うちお見送り'+omi:'')+'／'+lose+'落選）</div>'
+   +'<div><b>'+(win+lose?Math.round(win/(win+lose)*100)+'%':'—')+'</b>当選率・公演ごと（'+win+'当選'+(omi?'うちお見送り'+omi:'')+'／'+lose+'落選）</div>'
    +'<div><b>'+(ords.length?(ords.reduce((a,b)=>a+b,0)/ords.length).toFixed(1):'—')+'</b>平均入場順</div>'
    +'<div><b style="font-size:22px">'+(top?seatName(top[0]):'—')+'</b>いちばん多い席'+(top?'（'+top[1]+'回）':'')+'</div></div>'
    +(win&&!lose?'<p class="mut">落選の記録がないため、当選率は100%になります。落選も記録すると実際の当選率が出ます。</p>':'')
-   +rateTbl('応募枠別の当選率',grp(a=>a.frame||null),FRAMES)
+   +rateTbl('応募枠別の当選率（枠ごと）',grp(a=>a.frame||null,RAW),FRAMES)
    +'<div class="card"><h3>入場順（ビンゴ）の出現回数</h3>'+(ords.length?(()=>{const c=Array(25).fill(0);ords.forEach(x=>{if(x>=1&&x<=24)c[x]++});const mx=Math.max(1,...c);return c.slice(1).map((v,i)=>'<div class="bar" style="grid-template-columns:3.5em 1fr 2.5em"><span>'+(i+1)+'順</span><i style="width:'+(v?Math.max(3,v/mx*100):0)+'%"></i><span>'+v+'</span></div>').join('')})():'<p class="mut">入場順の記録がまだありません。</p>')+'</div>'
    +rateTbl('月別の当選率',grp(a=>a.date.slice(0,7)),Object.keys(grp(a=>a.date.slice(0,7))).sort())
    +(favs.length?rateTbl('推しメン出演公演の当選率',grp(a=>favs.filter(m=>isAll(a.members)||(a.members||[]).includes(m)))):'')
