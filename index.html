@@ -520,26 +520,24 @@ const mvLab=x=>x===0?'0':(x<0?'下':'上')+Math.abs(x);
 const mvSongs=(k,pos)=>(SETLISTS[k]||[]).filter(x=>!x[2]||x[2].split(',').map(norm).includes(norm(pos)));
 const MVC=['#d9480f','#1864ab','#2b8a3e','#862e9c'];
 // ステージ図：客席から見て左が下手。0〜7は舞台の前、8〜12は花道
-const MV={cx:180,dx:19,y:70,hx:20,hy0:132,hdy:21};
-const mvXY=x=>{const a=Math.abs(x);if(a<=7.5)return [MV.cx+x*MV.dx,MV.y];return [x<0?MV.hx:360-MV.hx,MV.hy0+(a-8)*MV.hdy]};
+// 実際のステージ（座席図と同じ形）。0〜7は舞台の前の番号、8〜12は花道の番号
+const HANA={'-8':[93,250],'-9':[65,265],'-10':[65,294],'-11':[65,323],'-12':[57,353],'8':[546,250],'9':[576,265],'10':[576,294],'11':[587,322],'12':[587,350]};
+const mvXY=x=>{const a=Math.abs(x);if(a<=7.5)return [320+x*30,168];
+  const sg=x<0?-1:1,lo=Math.floor(a),hi=Math.ceil(a);const P=HANA[sg*lo],Q=HANA[sg*hi]||P;const f=a-lo;return [P[0]+(Q[0]-P[0])*f,P[1]+(Q[1]-P[1])*f]};
 function stageSVG(layers,opt){opt=opt||{};
-  let g='<rect x="38" y="18" width="284" height="104" rx="6" fill="var(--pk3)"/><rect x="'+(MV.hx-14)+'" y="118" width="28" height="112" rx="4" fill="var(--pk3)"/><rect x="'+(360-MV.hx-14)+'" y="118" width="28" height="112" rx="4" fill="var(--pk3)"/>'
-   +'<text x="44" y="34" font-size="11" font-weight="700" fill="var(--pink)">下手</text><text x="316" y="34" font-size="11" font-weight="700" fill="var(--pink)" text-anchor="end">上手</text><text x="180" y="34" font-size="10" fill="var(--mut)" text-anchor="middle">ステージ（客席から見た向き）</text>'
-   +'<text x="'+MV.hx+'" y="244" font-size="9" fill="var(--mut)" text-anchor="middle">花道</text><text x="'+(360-MV.hx)+'" y="244" font-size="9" fill="var(--mut)" text-anchor="middle">花道</text>';
-  for(let n=-7;n<=7;n++){const [x]=mvXY(n);g+='<line x1="'+x+'" y1="50" x2="'+x+'" y2="92" stroke="var(--line)"/><text x="'+x+'" y="108" font-size="10" fill="var(--mut)" text-anchor="middle">'+Math.abs(n)+'</text>'}
-  for(let n=8;n<=12;n++){const [x1,y]=mvXY(-n),[x2]=mvXY(n);g+='<text x="'+(x1+16)+'" y="'+(y+3)+'" font-size="9" fill="var(--mut)">'+n+'</text><text x="'+(x2-16)+'" y="'+(y+3)+'" font-size="9" fill="var(--mut)" text-anchor="end">'+n+'</text>'}
-  (layers||[]).forEach((L,li)=>{const pts=L.pts||[];const off=(li-(layers.length-1)/2)*7;
-    if(L.path&&pts.length>1){let d='';pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);d+=(i?'L':'M')+x+' '+(y+off)});g+='<path d="'+d+'" fill="none" stroke="'+L.color+'" stroke-width="2" stroke-opacity="'+(L.faint?'.25':'.55')+'" stroke-linejoin="round"/>'}
-    pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);const yy=y+off;const big=q.big;const r=big?11:8;
-      g+=(L.square?'<rect x="'+(x-r)+'" y="'+(yy-r)+'" width="'+(2*r)+'" height="'+(2*r)+'" rx="3"':'<circle cx="'+x+'" cy="'+yy+'" r="'+r+'"')+' fill="'+L.color+'" fill-opacity="'+(q.dim?'.3':'1')+'"/>'
-       +(q.t!=null?'<text x="'+x+'" y="'+(yy+3.5)+'" font-size="'+(big?11:9)+'" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">'+esc(q.t)+'</text>':'')});
+  let g=stageArt()+'<rect x="100" y="150" width="440" height="36" fill="var(--pk3)" fill-opacity=".001"/>';
+  (layers||[]).forEach((L,li)=>{const pts=L.pts||[];const off=(li-(layers.length-1)/2)*9;
+    if(L.path&&pts.length>1){let d='';pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);d+=(i?'L':'M')+x.toFixed(1)+' '+(y+off).toFixed(1)});g+='<path d="'+d+'" fill="none" stroke="'+L.color+'" stroke-width="2.5" stroke-opacity="'+(L.faint?'.25':'.6')+'" stroke-linejoin="round"/>'}
+    pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);const yy=y+off;const big=q.big;const r=big?15:10;
+      g+=(L.square?'<rect x="'+(x-r)+'" y="'+(yy-r)+'" width="'+(2*r)+'" height="'+(2*r)+'" rx="3"':'<circle cx="'+x+'" cy="'+yy+'" r="'+r+'"')+' fill="'+L.color+'" fill-opacity="'+(q.dim?'.3':'1')+'" stroke="#fff" stroke-width="'+(big?2:0)+'"/>'
+       +(q.t!=null?'<text x="'+x+'" y="'+(yy+5)+'" font-size="'+(big?15:11)+'" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">'+esc(q.t)+'</text>':'')});
   });
-  return '<svg viewBox="0 0 360 252" class="stage" '+(opt.id?'id="'+opt.id+'"':'')+' xmlns="http://www.w3.org/2000/svg" font-family="Zen Kaku Gothic New,sans-serif">'+g+(opt.tap?'<rect x="0" y="0" width="360" height="252" fill="transparent" data-tap="1"/>':'')+'</svg>';
+  return '<svg viewBox="20 40 604 330" class="stage" '+(opt.id?'id="'+opt.id+'"':'')+' xmlns="http://www.w3.org/2000/svg" font-family="Zen Kaku Gothic New,sans-serif">'+g+'</svg>';
 }
 // タップした場所をステージ番号に直す（0.5刻み）
-function mvFromTap(svg,ev){const r=svg.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width*360,y=(ev.clientY-r.top)/r.height*252;
-  if(y>=118&&(x<44||x>316)){const n=Math.min(12,Math.max(8,Math.round(((y-MV.hy0)/MV.hdy+8)*2)/2));return x<180?-n:n}
-  if(y<128){const n=Math.max(-7.5,Math.min(7.5,Math.round((x-MV.cx)/MV.dx*2)/2));return n===0?0:n}
+function mvFromTap(svg,ev){const r=svg.getBoundingClientRect();const x=20+(ev.clientX-r.left)/r.width*604,y=40+(ev.clientY-r.top)/r.height*330;
+  if(x>=96&&x<=544&&y<=236)return Math.max(-7.5,Math.min(7.5,Math.round((x-320)/30*2)/2));
+  if(y>230&&(x<120||x>520)){let best=null,bd=1e9;for(let a=8;a<=12;a+=0.5){const v=x<320?-a:a;const [px,py]=mvXY(v);const d=(px-x)**2+(py-y)**2;if(d<bd){bd=d;best=v}}return bd<45*45?best:null}
   return null}
 function openMoveEdit(k,pos,startNo){
   const SL=mvSongs(k,pos);if(!SL.length){toast('この演目のセトリがありません');return}
@@ -549,7 +547,7 @@ function openMoveEdit(k,pos,startNo){
     sheet('<h2 style="font-size:20px">'+esc(shows()[k].name)+'</h2><p class="mut" style="margin-top:-4px">'+esc(pos)+'ポジの動きを登録</p>'
      +'<div class="mvsongs">'+SL.map((x,j)=>'<button class="chip'+(j===i?' fav':'')+((M[x[0]]||[]).length?' done':'')+'" data-mvs="'+j+'">'+esc(x[0])+'</button>').join('')+'</div>'
      +'<h3 style="margin:10px 0 2px;font-size:17px">'+esc(no+' '+title)+(unit?'<span class="mut" style="font-size:12px;font-weight:400">　ユニット曲</span>':'')+'</h3>'
-     +'<p class="mut" style="margin:0 0 4px">立つ場所を順番にタップ。番号のあいだは半分（2.5など）、両端の下の方は花道です。</p>'
+     +'<p class="mut" style="margin:0 0 4px">立つ場所を順番にタップ。ステージの番号の真上をタップすると、その番号になります（あいだは2.5など）。左右の花道の番号もタップできます。</p>'
      +stageSVG([{color:MVC[0],path:true,pts:st.map((q,j)=>({x:q.x,t:j+1,big:j===st.length-1}))}],{tap:true,id:'mvStage'})
      +'<div class="mvlist">'+(st.length?st.map((q,j)=>'<span class="chip">'+(j+1)+'. '+esc(mvLab(q.x))+(q.cue?' <b>'+esc(q.cue)+'</b>':'')+'</span>').join(''):'<span class="mut">まだありません</span>')+'</div>'
      +'<div class="row" style="margin-top:6px">'+['サビ','2サビ','ラスサビ'].map(c=>'<button class="btn sm sub" data-cue="'+c+'"'+(st.length?'':' disabled')+'>'+c+'</button>').join('')+'</div>'
@@ -702,11 +700,7 @@ const ROWS={1:[[4,9,94,182],[13,20,261,379],[24,30,435,538]],2:[[4,9,94,182],[11
 const RTOP={1:281,2:314,3:347,4:379,5:412,6:445,7:478};
 const STAND={A:[55,497,132,46],B:[216,466,208,34],C:[455,500,70,22],D:[62,575,102,35],E:[430,541,94,25]};
 const AREAS=[...Object.entries(STAND).map(([k,v])=>['立見'+k,'立見エリア'+k,...v]),['お立ち台','お立ち台',62,618,102,26],['救済席','救済席',566,340,46,24]];
-function seatSVG(sel,counts){
-  const SN=S.meta.seatNotes||{};const max=counts?Math.max(1,...Object.values(counts)):1;
-  const on=id=>counts?(counts[id]||0)>0:id===sel;
-  const fill=id=>{if(counts){const c=counts[id]||0;return c?'fill="var(--pink)" fill-opacity="'+(0.25+0.75*c/max).toFixed(2)+'"':'fill="var(--card)"'}return id===sel?'fill="var(--pink)"':'fill="var(--card)"'};
-  const tc=id=>(counts?(counts[id]||0)/max>0.5:id===sel)?'#fff':'var(--ink)';
+function stageArt(){
   let g='<rect x="28" y="50" width="584" height="160" fill="var(--pk3)"/>'
    +'<rect x="28" y="50" width="64" height="148" fill="var(--ink)"/><rect x="548" y="50" width="64" height="148" fill="var(--ink)"/>'
    +'<text x="60" y="118" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">下手</text><text x="60" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">袖</text>'
@@ -719,6 +713,14 @@ function seatSVG(sel,counts){
   [7,6,5,4,3,2,1,0,1,2,3,4,5,6,7].forEach((n,i)=>{g+=box(102+30*i,58,n)+box(102+30*i,216,n)});
   [[8,85,242],[9,57,257],[10,57,286],[11,57,315],[12,49,345],[8,538,242],[9,568,257],[10,568,286],[11,579,314]].forEach(([n,x,y])=>g+=box(x,y,n));
   g+='<text x="40" y="250" font-size="8" fill="var(--pink)">下手花道</text><text x="586" y="250" font-size="8" fill="var(--pink)">上手花道</text>';
+  return g;
+}
+function seatSVG(sel,counts){
+  const SN=S.meta.seatNotes||{};const max=counts?Math.max(1,...Object.values(counts)):1;
+  const on=id=>counts?(counts[id]||0)>0:id===sel;
+  const fill=id=>{if(counts){const c=counts[id]||0;return c?'fill="var(--pink)" fill-opacity="'+(0.25+0.75*c/max).toFixed(2)+'"':'fill="var(--card)"'}return id===sel?'fill="var(--pink)"':'fill="var(--card)"'};
+  const tc=id=>(counts?(counts[id]||0)/max>0.5:id===sel)?'#fff':'var(--ink)';
+  let g=stageArt();
   for(const r in ROWS){const y=RTOP[r];
     g+='<text x="'+(r<=1?222:r<=3?(r==2?190:212):200)+'" y="'+(y+13)+'" font-size="9" fill="var(--pink)">'+r+'列</text>';
     for(const [a,b,x0,x1] of ROWS[r]){const pw=(x1-x0)/(b-a+1);for(let n=a;n<=b;n++){const id=r+'-'+n,x=x0+(n-a)*pw;
