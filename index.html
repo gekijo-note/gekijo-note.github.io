@@ -316,7 +316,7 @@ function ingestAll(pairs){
     try{d=JSON.parse(JSON.stringify(d||{}))}catch(e){continue}
     if(id==='meta')Object.assign(S.meta,d);
     else if(id==='shows'){S.shows=d.list||null;if(S.shows)for(const k in PRESETS)delete S.shows[k]}
-    else if(id==='apps')S.apps=d.map||{};
+    else if(id==='apps'){S.apps=d.map||{};for(const k in S.apps)if(S.apps[k]&&S.apps[k].event)delete S.apps[k]}   // ライブ・イベントは扱わない
     else if(id.startsWith('sch-'))Object.assign(S.sched,d.days||{});
     else if(id.startsWith('rec-'))S.recs[id]=d;
   }
@@ -328,10 +328,10 @@ const app=id=>{const a=S.apps[id];return a==null?{}:typeof a==='string'?{status:
 const pidOf=(id,a)=>(a&&a.perfId)||(findPerf(id)?id:null);
 const appsOf=perfId=>Object.keys(S.apps).filter(k=>pidOf(k,app(k))===perfId).map(k=>({...app(k),id:k}));
 const newKey=()=>'a-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-const STS=['応募中','当選','お見送り','落選'];const isWin=s=>s==='当選'||s==='お見送り';const decided=s=>isWin(s)||s==='落選'||s==='期限切れ';
+const STS=['応募中','当選','お見送り','落選'];const isWin=s=>s==='当選'||s==='お見送り';const decided=s=>isWin(s)||s==='落選';
 const appName=a=>a.event?(a.title||'（イベント名なし）'):(shows()[a.showKey]?.name||'（公演名なし）');
-const STS_ALL=[...STS,'期限切れ'];const won=s=>isWin(s)||s==='期限切れ';
-const stLabel=o=>o==='お見送り'?'お見送り当選':o==='期限切れ'?'当選（支払期限切れ）':o;
+const STS_ALL=[...STS,'期限切れ'];const won=isWin;
+const stLabel=o=>o==='お見送り'?'お見送り当選':o==='期限切れ'?'支払期限切れ':o;
 const FRAMES=['一般枠','映像倉庫会員枠','柱の会 会員枠','ファミリー・カップル枠','女性・小中学生枠','メンバーFC枠','100発98中権利','お見送り会参加権付きロビー観覧チケット'];
 const seg=(id,st)=>'<div class="seg" role="group" aria-label="応募状況">'+STS.map(o=>'<button data-id="'+esc(id)+'" data-s="'+o+'" class="'+(o===st?'on':'')+'" aria-pressed="'+(o===st)+'">'+o+'</button>').join('')+'</div>';
 function saveMonth(ym){const days={};for(const d in S.sched)if(d.startsWith(ym))days[d]=S.sched[d];persist('sch-'+ym,{days})}
@@ -790,6 +790,7 @@ async function readHistory(files){
       const name=theater?(perf?(shows()[perf.showKey]?.name||perf.show):(pk?shows()[pk].name:normShowName((title.match(/[「『`'][^」』]*[」』]?.*?公演/)||[''])[0].replace(/^[`']/,'「')))):
         title.replace(/^\d{1,2}月\d{1,2}日/,'').replace(/[`']/g,'「').replace(/[。.…‥_]+$/,'…');
       let frame=frameOf(frameRaw.replace(/\s/g,''));if(status==='当選'&&frame===FRAMES[7]);
+      if(!theater)return;   // ライブ・イベントは対象外
       out.push({file:i,theater,date,time,guess,perfId:perf?perf.id:'',showName:name,frame:frame||frameRaw,frameRaw,status:(status==='当選'&&frame===FRAMES[7])?'お見送り':status});
     });
   }
@@ -809,8 +810,8 @@ function reviewHistory(list){
      +'<div class="row" style="margin-top:6px">'+frameSel(e,i)
      +'<select data-hs="'+i+'" style="flex:0 1 170px">'+(e.status&&!cancel?'':'<option value="" selected>（結果を選択）</option>')+STS_ALL.map(o=>'<option value="'+o+'"'+(o===e.status?' selected':'')+'>'+stLabel(o)+'</option>').join('')+'</select></div></div>'};
   const n=list.filter(e=>{const a=findApp(e);return e.status!=='キャンセル'&&!(a&&a.status===e.status)}).length;
-  const ev=list.filter(e=>!e.theater).length;
-  sheet('<h2 style="font-size:22px">読み取った応募</h2><p class="mut">'+list.length+'件を読み取りました（新規・更新 '+n+'件'+(ev?'、うちライブ・イベント '+ev+'件':'')+'）。確認して保存してください。「購入済み」は当選、「期限切れ」は当選（支払期限切れ）として扱います。キャンセル済みは取り込みません。</p>'
+  const ev=0;
+  sheet('<h2 style="font-size:22px">読み取った応募</h2><p class="mut">'+list.length+'件を読み取りました（新規・更新 '+n+'件'+(ev?'、うちライブ・イベント '+ev+'件':'')+'）。確認して保存してください。「購入済み」は当選、「期限切れ」は当選率に含めません。ライブ・イベントは読み飛ばします。キャンセル済みは取り込みません。</p>'
    +'<div class="row"><button class="btn sm sub" id="hAll">すべてチェック</button><button class="btn sm sub" id="hNone">すべて外す</button></div>'
    +list.map(row).join('')+'<div class="row" style="margin-top:10px;position:sticky;bottom:0;background:var(--bg);padding:8px 0"><button class="btn" id="hSave">チェックしたものを保存</button><button class="btn sub" id="hCancel">閉じる</button></div>');
   $('#hAll').onclick=()=>document.querySelectorAll('[data-hi]').forEach(c=>c.checked=true);
@@ -838,11 +839,11 @@ function renderApps(){
   const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));const T=L.filter(a=>!a.event);
   const w=T.filter(a=>a.status==='当選').length,o=T.filter(a=>a.status==='お見送り').length,l=T.filter(a=>a.status==='落選').length,p=T.filter(a=>a.status==='応募中').length,x=T.filter(a=>a.status==='期限切れ').length;
   const E=L.filter(a=>a.event),ew=E.filter(a=>won(a.status)).length,el=E.filter(a=>a.status==='落選').length;
-  $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o+x,l)+'</b>公演の当選率（お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div>'+(x?'<div><b>'+x+'</b>支払期限切れ</div>':'')+(E.length?'<div><b>'+rate(ew,el)+'</b>ライブ・イベントの当選率（'+E.length+'件）</div>':'')+'</div>'
+  $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o,l)+'</b>当選率（お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div>'+(x?'<div><b>'+x+'</b>支払期限切れ（当選率に含めない）</div>':'')+'</div>'
    +(L.length?L.map(a=>{const dl=dLabel(a.date);return '<article class="card appi"><div><div class="mut">'+(a.event?'<span class="chip">ライブ・イベント</span> ':'')+dl.y+'/'+dl.md+(a.dateGuess?'ごろ（推定）':'('+dl.wd+') '+esc(a.time||''))+'</div><strong>'+esc(appName(a))+'</strong>'
      +(a.frame?'<div class="mut">'+esc(a.frame)+'</div>':'')+(a.ticket?'<div>チケット番号 <strong>'+esc(a.ticket)+'</strong></div>':'')+(a.memo?'<div class="mut">'+esc(a.memo)+'</div>':'')
      +(a.virtual?'<div style="margin-top:6px"><span class="chip tag">'+(a.status==='お見送り'?'お見送り当選':'当選')+'</span><span class="mut">観覧記録から</span></div></div><button class="btn sm sub" data-ropen="'+esc(a.rec)+'">記録を開く</button></article>'
-       :'<div style="margin-top:6px">'+(a.status==='期限切れ'?'<span class="chip">当選（支払期限切れ）</span>':'')+seg(a.id,a.status)+'</div></div><button class="btn sm sub" data-aopen="'+esc(a.id)+'">編集</button></article>')}).join('')
+       :'<div style="margin-top:6px">'+(a.status==='期限切れ'?'<span class="chip">支払期限切れ（当選率に含めない）</span>':'')+seg(a.id,a.status)+'</div></div><button class="btn sm sub" data-aopen="'+esc(a.id)+'">編集</button></article>')}).join('')
    :'<div class="card"><p>まだ応募がありません。「予定」の各公演の「応募する」ボタンか、「応募を追加」から記録できます。</p></div>');
 }
 $('#appBody').addEventListener('click',e=>{const id=e.target.dataset.aopen;if(id)openApp(id);const rid=e.target.dataset.ropen;if(rid)openRec(rid)});
