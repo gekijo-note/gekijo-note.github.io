@@ -65,6 +65,8 @@ nav.tabs button.on{color:var(--pink);box-shadow:inset 0 3px 0 var(--pink)}
 .pos{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
 .pos table{border-collapse:collapse;width:100%;font-size:14px}.pos td{padding:4px 6px;border-bottom:1px solid var(--line)}
 .amb{color:var(--mut)}
+.snList{display:flex;flex-direction:column;gap:6px;margin-top:10px}.snItem{display:flex;gap:10px;align-items:baseline;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font:inherit;color:var(--ink)}.snItem b{flex:0 0 auto;font-size:14px}.snItem span{font-size:13px;color:var(--mut);white-space:pre-wrap}.snote{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:var(--pk3);font-size:13px;white-space:pre-wrap}
+.pos .songs{font-size:12px;color:var(--mut);margin-top:2px;line-height:1.5}.setl{margin-top:10px}.setl summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44px;display:flex;align-items:center}.setl ol{list-style:none;padding:0;margin:0}.setl li{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.setl li .mut{font-size:13px;margin-top:2px}
 details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
 </style>
 <section class="view on" id="v-sched">
@@ -254,6 +256,16 @@ function unitLines(text,s){let n=0;text.split(/\r?\n/).forEach(l=>{l=l.trim();if
   if(!s.positions.includes(pos))s.positions.push(pos);
   const ord=/→|->|⇒/.test(l)&&parts.length>1?[parts[1],parts[0],...parts.slice(2)]:parts;s.rank=s.rank||{};s.rank[pos]=[...new Set([...ord,...(s.rank[pos]||[])])];
   parts.forEach(m=>{s.cap[m]=[...new Set([...(s.cap[m]||[]),pos])];n++})});return n}
+// 各演目のセトリ。ユニット曲は参加するポジション（オリジナルメンバー名）を並べる。空のものは全員曲
+const SETLISTS={
+ reset:[['M01','RESET'],['M02','洗濯物たち'],['M03','彼女になれますか?'],['M04','ウッホウッホホ'],['M05','制服レジスタンス','坂川陽香,大盛真歩,徳永羚海'],['M06','奇跡は間に合わない','岩立沙穂,正鋳真優,田口愛佳'],['M07','逆転王子様','武藤小麟,大盛真歩,長友彩海'],['M08','明日のためにキスを','徳永羚海,坂川陽香,田口愛佳,岩立沙穂'],['M09','心の羽根のソファー','長友彩海,武藤小麟,正鋳真優'],['M10','毒蜘蛛'],['M11','オケラ'],['M12','ホワイトデーには…'],['M13','ジグソーパズル48'],['EN1','星空のミステイク'],['EN2','夢の鐘'],['EN3','引っ越しました']],
+ kokokara:[['M01','ここからだ'],['M02','恋愛カンニング'],['M03','ロマンティック男爵'],['M04','劇場へ ようこそ!'],['M05','Lollipop','千葉恵里,小栗有以,山内瑞葵'],['M06','風の待ち伏せ','秋山由奈,水島美結,佐藤綺星,山﨑空'],['M07','クリスマスリング','永野芹佳,下尾みう,倉野尾成美,鈴木くるみ,山口結愛'],['M08','2月のMermaid','八木愛月'],['M09','振り向きざまのキッス','向井地美音,伊藤百花,村山彩希'],['M10','夜中過ぎのアウトロー'],['M11','奇跡が消えても'],['M12','シクラメンが咲く頃'],['M13','まだ見たことのない景色へ'],['EN1','緞帳を上げてくれ!'],['EN2','そんなに好きだったら'],['EN3','Hungry love']],
+ yume:[['M01','憧れのポップスター'],['M02','偶然の十字路'],['M03','必殺テレポート'],['M04','Get you!'],['M05','涙の湘南','坂川陽香,久保姫菜乃,山内瑞葵,倉野尾成美,新井彩永'],['M06','最初の愛の物語','髙橋彩音,山口結愛,山﨑空'],['M07','思い出す度につらくなる','新井彩永,倉野尾成美'],['M08','君はペガサス','山﨑空,山口結愛,山内瑞葵,坂川陽香'],['M09','君と僕の関係','髙橋彩音,久保姫菜乃'],['M10','109'],['M11','イチニノサン'],['M12','初恋は実らない'],['M13','あなたがいてくれたから'],['EN1','金の羽根を持つ人よ'],['EN2','To be continued.'],['EN3','やさしさの地図']],
+ mt:[['M01','始まる。'],['M02','Prime time'],['M03','探してあげる'],['M04','ラベンダーフィールド'],['M05','リスケ','小栗有以,佐藤綺星'],['M06','制服ビキニ','福岡聖菜,秋山由奈,山﨑空'],['M07',"She's gone",'下尾みう,山内瑞葵,八木愛月,近藤沙樹'],['M08','夢でKiss me!','伊藤百花'],['M09','負け男','成田香姫奈,行天優莉奈,新井彩永,坂川陽香,長友彩海'],['M10','月と水鏡','倉野尾成美'],['M11','門前仲町ダンス'],['M12','今夜、グロリアは誰に抱かれる?'],['M13','コピー&ペースト'],['M14','M.T.に捧ぐ'],['EN1','ショーは終わらない'],['EN2','ウィンクの銃弾'],['EN3','涙はいつの日か']],
+ tewo:[['M01','僕らの風'],['M02','マンゴーNo.2'],['M03','手をつなぎながら'],['M04','チャイムはLOVE SONG'],['M05','Glory days','丸山ひなた,花田藍衣,近藤沙樹'],['M06','この胸のバーコード','白鳥沙怜,伊藤百花,奥本カイリ'],['M07','ウィンブルドンへ連れて行って','川村結衣,花田藍衣,大賀彩姫'],['M08','雨のピアニスト','近藤沙樹,伊藤百花,奥本カイリ'],['M09','チョコの行方','白鳥沙怜,丸山ひなた,川村結衣,大賀彩姫'],['M10','Innocence'],['M11','ロマンスロケット'],['M12','恋の傾向と対策'],['M13','大好き'],['EN1','ロープの友情'],['EN2','火曜日の夜、水曜日の朝'],['EN3','遠くにいても']],
+ mirai:[['M01','RIVER'],['M02','最終ベルが鳴る'],['M03','Waiting room'],['M04','知ったかぶりのその下に'],['M05','エンドロール','八木愛月,正鋳真優,山口結愛'],['M06','Bye Bye Bye','橋本恵理子,迫由芽実,小濱心音'],['M07','愛しさを丸めて','水島美結,平田侑希,久保姫菜乃'],['M08','Stoicな美学','山﨑空,成田香姫奈'],['M09','全力反抗期','佐藤綺星,秋山由奈,新井彩永,畠山希美,布袋百椛'],['M10','初恋ドア'],['M11','抱きしめちゃいけない'],['M12','君に会うたび 恋をする'],['M13','見えない空はいつでも青い'],['EN1','あの夏の防波堤'],['EN2','大声ダイヤモンド'],['EN3','言い訳Maybe'],['EN4','君のことが好きだから']]
+};
+const songsOfPos=(k,pos)=>(SETLISTS[k]||[]).filter(x=>x[2]&&x[2].split(',').map(norm).includes(norm(pos)));
 const PRESETS={
  reset:{name:'「RESET」公演',match:'RESET'},
  kokokara:{name:'「ここからだ」公演',match:'ここからだ'},
@@ -484,8 +496,11 @@ function posHTML(p){
   for(const m of r.known){const a=[...r.poss[m]];if(a.length===1&&a[0])byPos[a[0]]=m;else if(a.length===1)outside.push(m);else amb.push([m,a])}
   const fav=new Set(S.meta.favs);const chip=m=>'<span class="chip'+(fav.has(m)?' fav':'')+'">'+esc(m)+'</span>';
   const rows=r.P.map(pp=>{const m=byPos[pp];const cand=amb.filter(([,a])=>a.includes(pp)).map(([x])=>x);
-    return '<tr><td>'+esc(pp)+'ポジ</td><td>'+(m?chip(m):cand.length?'<span class="amb">候補：'+cand.map(esc).join(' / ')+'</span>':'<span class="amb">出演なし</span>')+'</td></tr>'}).join('');
-  return '<table>'+rows+'</table>'+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
+    const us=songsOfPos(p.showKey,pp);
+    return '<tr><td>'+esc(pp)+'ポジ'+(us.length?'<div class="songs">'+us.map(x=>esc(x[0]+' '+x[1])).join('<br>')+'</div>':'')+'</td><td>'+(m?chip(m):cand.length?'<span class="amb">候補：'+cand.map(esc).join(' / ')+'</span>':'<span class="amb">出演なし</span>')+'</td></tr>'}).join('');
+  const SL=SETLISTS[p.showKey];const who=pp=>byPos[pp]?esc(byPos[pp]):'<span class="amb">'+esc(pp)+'ポジ</span>';
+  const setl=SL?'<details class="setl"><summary>曲ごとの出演を見る</summary><ol>'+SL.map(x=>'<li><b>'+esc(x[0])+'</b> '+esc(x[1])+'<div class="mut">'+(x[2]?x[2].split(',').map(q=>{const pp=r.P.find(z=>norm(z)===norm(q))||q;return who(pp)}).join('・'):'全員')+'</div></li>').join('')+'</ol></details>':'';
+  return '<p class="mut" style="margin:0 0 6px">ポジション名の下は、そのポジションが出るユニット曲です（全員曲は省略）。</p><table>'+rows+'</table>'+setl+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
 }
 /* ---------- 予定 ---------- */
 function allPerfs(){return Object.keys(S.sched).sort().flatMap(d=>S.sched[d])}
@@ -582,7 +597,7 @@ const RTOP={1:281,2:314,3:347,4:379,5:412,6:445,7:478};
 const STAND={A:[55,497,132,46],B:[216,466,208,34],C:[455,500,70,22],D:[62,575,102,35],E:[430,541,94,25]};
 const AREAS=[...Object.entries(STAND).map(([k,v])=>['立見'+k,'立見エリア'+k,...v]),['お立ち台','お立ち台',62,618,102,26],['救済席','救済席',566,340,46,24]];
 function seatSVG(sel,counts){
-  const max=counts?Math.max(1,...Object.values(counts)):1;
+  const SN=S.meta.seatNotes||{};const max=counts?Math.max(1,...Object.values(counts)):1;
   const on=id=>counts?(counts[id]||0)>0:id===sel;
   const fill=id=>{if(counts){const c=counts[id]||0;return c?'fill="var(--pink)" fill-opacity="'+(0.25+0.75*c/max).toFixed(2)+'"':'fill="var(--card)"'}return id===sel?'fill="var(--pink)"':'fill="var(--card)"'};
   const tc=id=>(counts?(counts[id]||0)/max>0.5:id===sel)?'#fff':'var(--ink)';
@@ -601,12 +616,20 @@ function seatSVG(sel,counts){
   for(const r in ROWS){const y=RTOP[r];
     g+='<text x="'+(r<=1?222:r<=3?(r==2?190:212):200)+'" y="'+(y+13)+'" font-size="9" fill="var(--pink)">'+r+'列</text>';
     for(const [a,b,x0,x1] of ROWS[r]){const pw=(x1-x0)/(b-a+1);for(let n=a;n<=b;n++){const id=r+'-'+n,x=x0+(n-a)*pw;
-      g+='<g class="seat" data-seat="'+id+'"><rect x="'+x.toFixed(1)+'" y="'+y+'" width="'+(pw).toFixed(1)+'" height="18" '+fill(id)+' stroke="var(--ink)" stroke-width=".8"/><text x="'+(x+pw/2).toFixed(1)+'" y="'+(y+13)+'" font-size="'+(n>=10?8.5:10)+'" text-anchor="middle" fill="'+tc(id)+'" pointer-events="none">'+n+'</text></g>'}}}
+      g+='<g class="seat" data-seat="'+id+'"><rect x="'+x.toFixed(1)+'" y="'+y+'" width="'+(pw).toFixed(1)+'" height="18" '+fill(id)+' stroke="var(--ink)" stroke-width=".8"/>'+(SN[id]?'<circle cx="'+(x+pw-3).toFixed(1)+'" cy="'+(y+3)+'" r="2.8" fill="var(--sky)" stroke="var(--ink)" stroke-width=".5" pointer-events="none"/>':'')+'<text x="'+(x+pw/2).toFixed(1)+'" y="'+(y+13)+'" font-size="'+(n>=10?8.5:10)+'" text-anchor="middle" fill="'+tc(id)+'" pointer-events="none">'+n+'</text></g>'}}}
   const pil=x=>'<rect x="'+x+'" y="300" width="29" height="32" fill="var(--ink)" stroke="var(--sky)" stroke-width="2"/><text x="'+(x+14.5)+'" y="321" font-size="12" font-weight="700" text-anchor="middle" fill="var(--bg)">柱</text>';
   g+=pil(207)+pil(403);
   for(const [id,lab,x,y,w,h] of AREAS){
-    g+='<g class="seat" data-seat="'+id+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" '+fill(id)+' stroke="var(--line)"/><text x="'+(x+w/2)+'" y="'+(y+h/2+4)+'" font-size="10" text-anchor="middle" fill="'+(on(id)&&(!counts||(counts[id]||0)/max>0.5)?'#fff':'var(--pink)')+'" pointer-events="none">'+lab+(counts&&counts[id]?' ('+counts[id]+')':'')+'</text></g>'}
+    g+='<g class="seat" data-seat="'+id+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" '+fill(id)+' stroke="var(--line)"/>'+(SN[id]?'<circle cx="'+(x+w-5)+'" cy="'+(y+5)+'" r="3" fill="var(--sky)" stroke="var(--ink)" stroke-width=".5" pointer-events="none"/>':'')+'<text x="'+(x+w/2)+'" y="'+(y+h/2+4)+'" font-size="10" text-anchor="middle" fill="'+(on(id)&&(!counts||(counts[id]||0)/max>0.5)?'#fff':'var(--pink)')+'" pointer-events="none">'+lab+(counts&&counts[id]?' ('+counts[id]+')':'')+'</text></g>'}
   return '<svg viewBox="20 40 604 616" xmlns="http://www.w3.org/2000/svg" font-family="Zen Kaku Gothic New,sans-serif">'+g+'</svg>';
+}
+function openSeatNote(id){
+  const R=Object.values(S.recs).filter(r=>r.seat===id).sort((a,b)=>b.date.localeCompare(a.date));const cur=(S.meta.seatNotes||{})[id]||'';
+  sheet('<h2 style="font-size:22px">'+esc(seatName(id))+'</h2><p class="mut">'+(R.length?'座った回数 '+R.length+'回（'+R.slice(0,5).map(r=>{const d=dLabel(r.date);return d.y+'/'+d.md}).join('、')+(R.length>5?' ほか':'')+'）':'まだ座ったことがありません')+'</p>'
+   +'<div class="f"><label for="snText">この席のメモ</label><textarea id="snText" rows="4" placeholder="例：柱で下手花道が見えにくい／上手の0〜2番が目の前">'+esc(cur)+'</textarea></div>'
+   +'<div class="row"><button class="btn" id="snSave">保存</button>'+(cur?'<button class="btn sub" id="snDel">メモを消す</button>':'')+'<button class="btn sub" id="snClose">閉じる</button></div>');
+  const put=v=>{S.meta.seatNotes=S.meta.seatNotes||{};if(v)S.meta.seatNotes[id]=v;else delete S.meta.seatNotes[id];saveMeta();closeSheet();render();toast(v?'メモを保存しました':'メモを消しました')};
+  $('#snSave').onclick=()=>put($('#snText').value.trim());if($('#snDel'))$('#snDel').onclick=()=>put('');$('#snClose').onclick=closeSheet;
 }
 const seatName=id=>!id?'未選択':!/^\d+-\d+$/.test(id)?id:id.split('-')[0]+'列'+id.split('-')[1]+'番';
 
@@ -627,13 +650,13 @@ function openRec(recId,perfId,preset){
   +'<div class="f"><label>生誕祭（誰の生誕祭か・任意）</label><input id="rBday" list="rBdayL" value="'+esc(r.bday||'')+'" placeholder="メンバー名"><datalist id="rBdayL">'+(r.members||[]).map(m=>'<option value="'+esc(m)+'">').join('')+'</datalist></div>'
   +'<div class="f"><label>チケット番号</label><input id="rTicket" value="'+esc(r.ticket||'')+'" placeholder="例：A123"></div>'
   +'<div class="f"><label>ビンゴ抽選の入場順</label><select id="rOrder"><option value="">（未入力・お見送りなど）</option>'+Array.from({length:24},(_,i)=>'<option value="'+(i+1)+'"'+(String(r.order)===String(i+1)?' selected':'')+'>'+(i+1)+'順</option>').join('')+'</select></div>'
-  +'<div class="f"><label>座った席：<span id="rSeatName">'+seatName(r.seat)+'</span></label><div class="seatwrap" id="rMap">'+seatSVG(r.seat)+'</div><p class="mut">席をタップ（横にスクロールできます）</p></div>'
+  +'<div class="f"><label>座った席：<span id="rSeatName">'+seatName(r.seat)+'</span></label><div class="seatwrap" id="rMap">'+seatSVG(r.seat)+'</div><p class="mut">席をタップ（横にスクロールできます）</p><p class="snote" id="rSeatNote"'+((S.meta.seatNotes||{})[r.seat]?'':' hidden')+'>'+esc((S.meta.seatNotes||{})[r.seat]||'')+'</p></div>'
   +'<div class="f"><label>感想メモ</label><textarea id="rMemo">'+esc(r.memo)+'</textarea></div>'
   +(assets?'<div class="f"><label>写真</label><input type="file" id="rPhoto" accept="image/*" multiple><div class="photos" id="rPhotos" style="margin-top:8px"></div></div>':'')
   +'<div class="row"><button class="btn" id="rSave">保存</button><button class="btn sub" id="rCancel">閉じる</button>'+(recId?'<button class="btn sub" id="rDel">削除</button>':'')+'</div>');
   const drawPh=()=>{const e=$('#rPhotos');if(e)e.innerHTML=r.photos.map((p,i)=>'<div><img data-ph="'+esc(p.id)+'" alt="写真"><button class="btn sm sub" data-rm="'+i+'" style="width:100%;margin-top:4px">外す</button></div>').join('');hydrate(e)};drawPh();
   bindPicker('r','#rDate');
-  $('#rMap').onclick=e=>{const g=e.target.closest('[data-seat]');if(!g)return;r.seat=r.seat===g.dataset.seat?'':g.dataset.seat;$('#rMap').innerHTML=seatSVG(r.seat);$('#rSeatName').textContent=seatName(r.seat)};
+  $('#rMap').onclick=e=>{const g=e.target.closest('[data-seat]');if(!g)return;r.seat=r.seat===g.dataset.seat?'':g.dataset.seat;$('#rMap').innerHTML=seatSVG(r.seat);$('#rSeatName').textContent=seatName(r.seat);const sn=(S.meta.seatNotes||{})[r.seat]||'';$('#rSeatNote').textContent=sn?'この席のメモ：'+sn:'';$('#rSeatNote').hidden=!sn};
   if($('#rPhoto'))$('#rPhoto').onchange=async e=>{for(const f of e.target.files){try{const b=await shrink(f);const id='ph-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await IDB.put(id,b);r.photos.push({id});drawPh()}catch(err){toast('写真を保存できませんでした')}}e.target.value=''};
   if($('#rPhotos'))$('#rPhotos').onclick=e=>{const i=e.target.dataset.rm;if(i==null)return;r.photos.splice(+i,1);drawPh()};
   $('#rCancel').onclick=closeSheet;
@@ -937,13 +960,17 @@ function renderStats(){
    +rateTbl('年ごとの当選率',grp(a=>a.date.slice(0,4)+'年'),Object.keys(grp(a=>a.date.slice(0,4)+'年')).sort().reverse())
    +rateTbl('月別の当選率',grp(a=>a.date.slice(0,7)),Object.keys(grp(a=>a.date.slice(0,7))).sort())
    +(favs.length?rateTbl('推しメン出演公演の当選率',grp(a=>favs.filter(m=>isAll(a.members)||(a.members||[]).includes(m)))):'')
-   +'<div class="card"><h3>座った席</h3><p class="mut">色が濃いほどよく座った席</p><div class="seatwrap">'+seatSVG(null,seats)+'</div></div>'
+   +'<div class="card"><h3>座った席・座席メモ</h3><p class="mut">色が濃いほどよく座った席。席をタップするとメモを書けます（水色の点はメモあり）</p><div class="seatwrap" id="statSeats">'+seatSVG(null,seats)+'</div>'
+   +(()=>{const N=S.meta.seatNotes||{};const ks=Object.keys(N).sort((a,b)=>{const p=x=>/^\d+-\d+$/.test(x)?x.split('-').map(Number):[99,0];const A=p(a),B=p(b);return A[0]-B[0]||A[1]-B[1]||a.localeCompare(b)});
+      return ks.length?'<div class="snList">'+ks.map(k=>'<button class="snItem" data-sn="'+esc(k)+'"><b>'+esc(seatName(k))+'</b><span>'+esc(N[k])+'</span></button>').join('')+'</div>':''})()+'</div>'
    +'<div class="card"><h3>入場順と席</h3>'+(byOrd.length?'<table class="t"><tr><th class="n">入場順</th><th>席</th><th>チケット</th><th>日付</th></tr>'+byOrd.map(r=>'<tr><td class="n">'+esc(r.order)+'順</td><td>'+seatName(r.seat)+'</td><td>'+esc(r.ticket||'')+'</td><td>'+esc(r.date)+'</td></tr>').join('')+'</table>':'<p class="mut">入場順と席の両方がある記録がまだありません。</p>')+'</div>'
    +'<div class="card"><h3>メンバー別の観覧回数</h3>'+(ml.length?ml.map(([m,c])=>'<div class="bar"><span>'+esc(m)+'</span><i style="width:'+(c/mmax*100)+'%"></i><span>'+c+'</span></div>').join(''):'<p class="mut">記録がまだありません。</p>')+'</div>'
    +(()=>{const B=R.filter(r=>r.bday).sort((a,b)=>b.date.localeCompare(a.date));return B.length?'<div class="card"><h3>参加した生誕祭</h3>'+B.map(r=>'<div class="bar" style="grid-template-columns:1fr auto"><span>'+esc(r.bday)+'生誕祭</span><span class="mut">'+esc(r.date)+'</span></div>').join('')+'</div>':''})()
    +(()=>{const A=areaStats(R);return '<div class="card"><h3>エリア別の割合</h3>'+(A.tot?AREA_ORDER.map(a=>{const v=A.o[a]||0;return '<div class="bar" style="grid-template-columns:8.5em 1fr 5.5em"><span>'+a+'</span><i style="width:'+(v?Math.max(2,v/A.tot*100):0)+'%"></i><span>'+Math.round(v/A.tot*100)+'%（'+v+'）</span></div>'}).join('')+'<p class="mut">最前列（1列）：'+A.front+'回</p>':'<p class="mut">座席の記録がまだありません。</p>')+'</div>'})()
    +(()=>{const L=showCounts(R).filter(([n,c])=>c>0||PRESETS[keyOfName(n)]);const m=Math.max(1,...L.map(x=>x[1]));return '<div class="card"><h3>演目ごとの観覧回数</h3>'+L.map(([n,v])=>'<div class="bar" style="grid-template-columns:minmax(0,11em) 1fr 3em"><span>'+esc(n)+'</span><i style="width:'+(v?Math.max(2,v/m*100):0)+'%"></i><span>'+v+'回</span></div>').join('')+'</div>'})()
    +'<div class="card"><h3>演目別の当選率</h3>'+(Object.keys(per).length?'<table class="t"><tr><th>演目</th><th class="n">観覧</th><th class="n">当選率</th></tr>'+Object.entries(per).map(([k,v])=>'<tr><td>'+esc(shows()[k]?.name||'不明')+'</td><td class="n">'+v.v+'</td><td class="n">'+(v.w+v.l?Math.round(v.w/(v.w+v.l)*100)+'%':'—')+'</td></tr>').join('')+'</table>':'<p class="mut">データがまだありません。</p>')+'</div>';
+  $('#statSeats').onclick=e=>{const g=e.target.closest('[data-seat]');if(g)openSeatNote(g.dataset.seat)};
+  document.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>openSeatNote(b.dataset.sn));
 }
 
 /* ---------- 公演データ ---------- */
