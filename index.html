@@ -328,7 +328,10 @@ const app=id=>{const a=S.apps[id];return a==null?{}:typeof a==='string'?{status:
 const pidOf=(id,a)=>(a&&a.perfId)||(findPerf(id)?id:null);
 const appsOf=perfId=>Object.keys(S.apps).filter(k=>pidOf(k,app(k))===perfId).map(k=>({...app(k),id:k}));
 const newKey=()=>'a-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-const STS=['応募中','当選','お見送り','落選'];const isWin=s=>s==='当選'||s==='お見送り';const decided=s=>isWin(s)||s==='落選';
+const STS=['応募中','当選','お見送り','落選'];const isWin=s=>s==='当選'||s==='お見送り';const decided=s=>isWin(s)||s==='落選'||s==='期限切れ';
+const appName=a=>a.event?(a.title||'（イベント名なし）'):(shows()[a.showKey]?.name||'（公演名なし）');
+const STS_ALL=[...STS,'期限切れ'];const won=s=>isWin(s)||s==='期限切れ';
+const stLabel=o=>o==='お見送り'?'お見送り当選':o==='期限切れ'?'当選（支払期限切れ）':o;
 const FRAMES=['一般枠','映像倉庫会員枠','柱の会 会員枠','ファミリー・カップル枠','女性・小中学生枠','メンバーFC枠','100発98中権利','お見送り会参加権付きロビー観覧チケット'];
 const seg=(id,st)=>'<div class="seg" role="group" aria-label="応募状況">'+STS.map(o=>'<button data-id="'+esc(id)+'" data-s="'+o+'" class="'+(o===st?'on':'')+'" aria-pressed="'+(o===st)+'">'+o+'</button>').join('')+'</div>';
 function saveMonth(ym){const days={};for(const d in S.sched)if(d.startsWith(ym))days[d]=S.sched[d];persist('sch-'+ym,{days})}
@@ -682,13 +685,13 @@ function openApp(id,perfId){
   const a=id?{...app(id)}:{status:'応募中'};const t=today();const perfs=allPerfs().slice().reverse();
   const pid=perfId||pidOf(id,a);const fp=pid&&findPerf(pid);
   const used=k=>appsOf(k).filter(x=>x.id!==id).map(x=>x.frame);
-  const frameOpts=k=>'<option value="">（未選択）</option>'+FRAMES.map(o=>{const u=k&&used(k).includes(o);return '<option value="'+esc(o)+'"'+(o===a.frame?' selected':'')+(u?' disabled':'')+'>'+esc(o)+(u?'（応募済み）':'')+'</option>'}).join('');
+  const frameOpts=k=>'<option value="">（未選択）</option>'+[...FRAMES,...(a.frame&&!FRAMES.includes(a.frame)?[a.frame]:[])].map(o=>{const u=k&&used(k).includes(o);return '<option value="'+esc(o)+'"'+(o===a.frame?' selected':'')+(u?' disabled':'')+'>'+esc(o)+(u?'（応募済み）':'')+'</option>'}).join('');
   sheet('<h2 style="font-size:22px">'+(id?'応募を編集':'応募を追加')+'</h2>'
-  +(fp?'<p><strong>'+esc(perfLabel(fp))+'</strong></p>':
+  +(a.event?'<div class="f"><label>ライブ・イベント名</label><input id="aTitle" value="'+esc(a.title||'')+'"></div><div class="f"><label>日付'+(a.dateGuess?'（推定）':'')+'</label><input type="date" id="aEDate" value="'+esc(a.date||t)+'"></div>':fp?'<p><strong>'+esc(perfLabel(fp))+'</strong></p>':
    perfPicker('a',(S.sched[a.date||t]||[])[0]?.id||'',a.date||t)
    +'<div id="aManual" class="row"><input type="date" id="aDate" value="'+esc(a.date||t)+'" style="flex:1 1 140px"><input id="aTime" placeholder="18:00" value="'+esc(a.time||'')+'" style="flex:0 1 90px">'+showField('aShow',a.showKey)+'</div>')
   +'<div class="f"><label>応募枠</label><select id="aFrame">'+frameOpts(pid)+'</select></div>'
-  +'<div class="f"><label>結果</label><select id="aSt">'+STS.map(o=>'<option value="'+o+'"'+(o===a.status?' selected':'')+'>'+(o==='お見送り'?'お見送り当選（ロビー）':o)+'</option>').join('')+'</select></div>'
+  +'<div class="f"><label>結果</label><select id="aSt">'+STS_ALL.map(o=>'<option value="'+o+'"'+(o===a.status?' selected':'')+'>'+(o==='お見送り'?'お見送り当選（ロビー）':stLabel(o))+'</option>').join('')+'</select></div>'
   +'<div class="f"><label>チケット番号</label><input id="aTicket" value="'+esc(a.ticket||'')+'" placeholder="当選したら入力"></div>'
   +'<div class="f"><label>メモ</label><input id="aMemo" value="'+esc(a.memo||'')+'" placeholder="同行者など"></div>'
   +'<div class="row"><button class="btn" id="aSave">保存</button><button class="btn sub" id="aCancel">閉じる</button>'+(id?'<button class="btn sub" id="aDel">削除</button>':'')+'</div>');
@@ -699,7 +702,8 @@ function openApp(id,perfId){
     const key=id||newKey();const sel=fp?pid:($('#aPerf')?$('#aPerf').value:'');
     const fr=$('#aFrame').value;
     if(sel&&fr&&used(sel).includes(fr)){toast('この公演の'+fr+'はもう記録されています');return}
-    if(sel){const p=findPerf(sel);Object.assign(a,{perfId:sel,date:p.date,time:p.time,showKey:p.showKey,members:p.members})}
+    if(a.event){a.title=$('#aTitle').value.trim();const nd=$('#aEDate').value;if(nd!==a.date)delete a.dateGuess;a.date=nd}
+    else if(sel){const p=findPerf(sel);Object.assign(a,{perfId:sel,date:p.date,time:p.time,showKey:p.showKey,members:p.members})}
     else if(!fp){Object.assign(a,{perfId:'',date:$('#aDate').value,time:$('#aTime').value.trim(),showKey:keyFromName($('#aShow').value),members:[]})}
     a.status=$('#aSt').value;a.frame=fr;a.ticket=$('#aTicket').value.trim();a.memo=$('#aMemo').value.trim();
     S.apps[key]=a;saveApps();closeSheet();toast('保存しました');render();
@@ -712,90 +716,133 @@ $('#newApp').onclick=()=>openApp(null);
 async function prepHistImage(file){
   const img=await createImageBitmap(file);let W=img.width,H=img.height;const sc=W<700?2:1;W*=sc;H*=sc;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0,W,H);
-  const id=cx.getImageData(0,0,W,H),d=id.data,N=W*H;const Lm=new Uint8Array(N),m=new Uint8Array(N);
+  let id=cx.getImageData(0,0,W,H),d=id.data;
+  // 下のフッター（濃い色の帯）から下は読まない
+  let run=0;for(let y=Math.round(H*0.15);y<H;y+=2){let dark=0;for(let x=0;x<W;x+=8){const i=(y*W+x)*4;if(d[i]+d[i+1]+d[i+2]<330)dark++}if(dark>W/8*0.8){if(++run>=8){H=y-16;break}}else run=0}
+  cv.height=H;cx.putImageData(id,0,0);id=cx.getImageData(0,0,W,H);d=id.data;
+  const N=W*H;const Lm=new Uint8Array(N),m=new Uint8Array(N);
   for(let i=0;i<N;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];const L=(r+g+b)/3;Lm[i]=L;m[i]=L>=40&&L<=215&&!(b>r+40&&b>g+25)?1:0}
   const lab=new Int32Array(N),st=new Int32Array(N);let nl=0;const badges=[];
   for(let i0=0;i0<N;i0++){if(!m[i0]||lab[i0])continue;nl++;let sp=0,cnt=0,x0=W,x1=0,y0=H,y1=0;st[sp++]=i0;lab[i0]=nl;let sr=0,sg=0,sb=0;
     while(sp){const i=st[--sp];cnt++;const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;sr+=d[i*4];sg+=d[i*4+1];sb+=d[i*4+2];
       if(x>0&&m[i-1]&&!lab[i-1]){lab[i-1]=nl;st[sp++]=i-1}if(x<W-1&&m[i+1]&&!lab[i+1]){lab[i+1]=nl;st[sp++]=i+1}
       if(y>0&&m[i-W]&&!lab[i-W]){lab[i-W]=nl;st[sp++]=i-W}if(y<H-1&&m[i+W]&&!lab[i+W]){lab[i+W]=nl;st[sp++]=i+W}}
-    const w=x1-x0+1,h=y1-y0+1;
-    if(h>=16*sc&&h<=90*sc&&w>=36*sc&&w<=300*sc&&cnt/(w*h)>=0.45){
-      const r=sr/cnt,g=sg/cnt,b=sb/cnt;badges.push({x0,y0,x1,y1,w,h,gray:Math.max(r,g,b)-Math.min(r,g,b)<40,color:[r,g,b].map(Math.round)});
+    const w=x1-x0+1,h=y1-y0+1,cxm=(x0+x1)/2;
+    if(h>=14*sc&&h<=120*sc&&w>=30*sc&&w<=W*0.35&&cnt/(w*h)>=0.45&&cxm>W*0.55&&cxm<W*0.85&&y0>H*0.01){
+      const r=sr/cnt,g=sg/cnt,b=sb/cnt;badges.push({x0,y0,x1,y1,w,h,gray:Math.max(r,g,b)-Math.min(r,g,b)<40});
       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;const v=Lm[i]>215?0:255;d[i*4]=d[i*4+1]=d[i*4+2]=v}}}
-  cx.putImageData(id,0,0);return {cv,badges};
+  cx.putImageData(id,0,0);badges.sort((a,b)=>a.y0-b.y0);return {cv,badges,W,H};
 }
-const frameOf=t=>/ロビー|お見送り|見送/.test(t)?FRAMES[7]:/柱/.test(t)?FRAMES[2]:/映像|倉庫/.test(t)?FRAMES[1]:/ファミリー|カップル/.test(t)?FRAMES[3]:/女性|小中/.test(t)?FRAMES[4]:/FC|ファンクラブ/i.test(t)?FRAMES[5]:/100発|98中/.test(t)?FRAMES[6]:/一般|一殻|一般枠/.test(t)?FRAMES[0]:'';
-function statusOf(t,b){
-  if(/購入|入済|チケットを|ケットを見|見る$/.test(t))return '当選';
+const frameOf=t=>/ファンク|ソロ/.test(t)?FRAMES[5]:/ロビー|お見送り|見送/.test(t)?FRAMES[7]:/柱/.test(t)?FRAMES[2]:/映像|倉庫/.test(t)?FRAMES[1]:/ファミリー|カップル/.test(t)?FRAMES[3]:/女性|小中/.test(t)?FRAMES[4]:/ファンクラブ|FC/i.test(t)?FRAMES[5]:/100発|98中/.test(t)?FRAMES[6]:/一般|一殻/.test(t)?FRAMES[0]:'';
+function statusOf(bt,right,b,hMed){
+  const t=bt+' '+right;
+  if(b.h>hMed*1.5||/キャンセル|ャンセル|ンセル/.test(t))return 'キャンセル';
+  if(/購入不可|不可|期限|切れ/.test(t))return '期限切れ';
+  if(/チケットを|ケットを|見る|購入|入済/.test(t))return '当選';
   if(/当選/.test(t))return '当選';
-  if(/抽選中|抽選待|受付中|申込済|申し込み済|申込中/.test(t))return '応募中';
-  if(/落選/.test(t))return '落選';
-  if(b&&b.gray&&b.w/b.h<2.1)return '落選';   // 灰色の2文字の札は「落選」
+  if(/抽選中|抽選待|受付中|申込済|申込中/.test(t))return '応募中';
+  if(/落選/.test(t)||b.w/b.h<2.1)return '落選';
   return '';
 }
+const addDays=(d,n)=>{const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 async function readHistory(files){
-  const out=[];let i=0;
+  const out=[];let i=0;let prev=today();
+  // iPhoneのスクショ（IMG_1234）は名前順＝撮った順に並べる
+  files=files.slice().sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   for(const f of files){i++;const lab='読み取り中 '+i+'/'+files.length;$('#st').textContent=lab;
-    const {cv,badges}=await prepHistImage(f);
+    const {cv,badges,W}=await prepHistImage(f);if(!badges.length)continue;
     await ocrImage(cv,lab);const r=ocrImage.last;
-    const lines=(r.data.lines||[]).map(l=>({y0:l.bbox.y0,y1:l.bbox.y1,t:prepText(l.text).join('').replace(/\s/g,'')})).sort((a,b)=>a.y0-b.y0);
-    const starts=[];for(const l of lines){if(/ZAIKOについて|ページ:/.test(l.t))break;if(/\d{1,2}月\d{1,2}日/.test(l.t))starts.push(l)}
-    starts.forEach((s,k)=>{const end=k+1<starts.length?starts[k+1].y0:s.y0+(starts[1]?starts[1].y0-starts[0].y0:200);
-      const t=lines.filter(l=>l.y0>=s.y0-2&&l.y0<end-2).map(l=>l.t).join('\n');
-      const bd=badges.find(b=>(b.y0+b.y1)/2>=s.y0-12&&(b.y0+b.y1)/2<end-12);
-      const m=t.match(/(\d{1,2})月(\d{1,2})日/);const mo=+m[1],da=+m[2];
-      const tm=t.slice(m.index).match(/(\d{1,2}):(\d{2})/);const time=tm?tm[1].padStart(2,'0')+':'+tm[2]:'';
-      // 丸数字の読み違い（⑪→1 など）に備えて、予定に実在する日付を優先する
-      const ds=[];for(const mm of new Set([mo,mo+10,mo-10]))for(const dd of new Set([da,da+10,da+20,da-10,da-20]))if(mm>=1&&mm<=12&&dd>=1&&dd<=31)ds.push(guessYear(mm)+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0'));
-      const hit=d=>(S.sched[d]||[]).find(x=>time&&x.time===time);
-      let date=ds.find(d=>d===ds[0]&&hit(d))||ds.find(hit)||ds[0];if(!(mo>=1&&mo<=12))return;
-      const day=S.sched[date]||[];const p=day.find(x=>time&&x.time===time)||(day.length===1?day[0]:null);
-      const sm=t.replace(/\n/g,'').match(/開演(.+?公演)/);
-      const frame=frameOf(t.split('\n').slice(1).join(''));let status=statusOf(t.replace(/\n/g,''),bd);
-      if(status==='当選'&&frame===FRAMES[7])status='お見送り';
-      out.push({date,time,perfId:p?p.id:'',showName:p?(shows()[p.showKey]?.name||p.show):(sm?normShowName(sm[1]):''),frame,status})});
+    const words=(r.data.words||[]).map(w=>({x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1,t:w.text}));
+    const lines=(r.data.lines||[]).map(l=>({y0:l.bbox.y0,y1:l.bbox.y1,ws:(l.words||[]).map(w=>({x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1,t:w.text}))}));
+    const clean=t=>prepText(t).join('').replace(/\s/g,'');
+    const hs=badges.map(b=>b.h).sort((a,b)=>a-b);const hMed=hs[hs.length>>1];
+    const gap=badges.length>1?(badges[badges.length-1].y0-badges[0].y0)/(badges.length-1):200;
+    badges.forEach((b,k)=>{
+      const top=b.y0-hMed*0.6,end=k+1<badges.length?badges[k+1].y0-hMed*0.6:b.y0+gap*0.95;
+      const L=lines.filter(l=>(l.y0+l.y1)/2>=top&&(l.y0+l.y1)/2<end);
+      const left=L.map(l=>clean(l.ws.filter(w=>(w.x0+w.x1)/2<W*0.5).map(w=>w.t).join(''))).filter(Boolean);
+      const right=clean(L.map(l=>l.ws.filter(w=>(w.x0+w.x1)/2>W*0.6&&w.y0>b.y1-2).map(w=>w.t).join('')).join(''));
+      const bt=clean(words.filter(w=>(w.x0+w.x1)/2>=b.x0&&(w.x0+w.x1)/2<=b.x1&&(w.y0+w.y1)/2>=b.y0&&(w.y0+w.y1)/2<=b.y1).map(w=>w.t).join(''));
+      if(!left.length)return;
+      let fi=left.findIndex((l,j)=>j>0&&/枠|会員|一般|ファミリー|ロビー|お見送り|指定席|席$|ファンク|ソロ/.test(l));if(fi<0)fi=left.length;
+      const title=left.slice(0,fi).join(''),frameRaw=left.slice(fi).join(' ');
+      const status=statusOf(bt,right,b,hMed);
+      let m=title.match(/^[^「`']{0,4}?(\d{1,2})[月日](\d{1,2})日/)||title.match(/(\d{1,2})月(\d{1,2})日/);let noMonth=false;
+      // 「1月」が1文字に化けた場合（例：明17日）は、日にちだけ使い、月は前後の応募から推定する
+      if(!m&&/公演/.test(title)){const m2=title.match(/^[^「`'\d]{0,3}(\d{1,2})日/);if(m2){m=[m2[0],'0',m2[1]];m.index=m2.index;noMonth=true}}
+      const theater=!!m&&/公演|開演|劇場|[「`'][^」]{1,20}」/.test(title);
+      const tm=(m?title.slice(m.index+m[0].length):title).match(/(\d{1,2})[:.]?(\d{2})開/)||(m?title.slice(m.index+m[0].length):title).match(/(\d{1,2}):(\d{2})/);const time=tm?tm[1].padStart(2,'0')+':'+tm[2]:'';
+      const lk=x=>nk(x).replace(/[.。・`'「」『』\-_ー~〜…‥]/g,'');const tl=lk(title);const pk=Object.keys(PRESETS).find(k=>{const mm=lk(PRESETS[k].match);return tl.includes(mm)})||null;
+      const tn=lk((m?title.slice(m.index+m[0].length):title).replace(/\d{1,2}[:.]?\d{2}開演?/g,'').replace(/公演|開演|開/g,''));
+      const lcs=(a,b)=>{let best=0;const dp=new Array(b.length+1).fill(0);for(let x=1;x<=a.length;x++){let pv=0;for(let y=1;y<=b.length;y++){const t=dp[y];dp[y]=a[x-1]===b[y-1]?pv+1:0;if(dp[y]>best)best=dp[y];pv=t}}return best};
+      const nameOk=x=>tn.length<2||lcs(tn,lk(shows()[x.showKey]?.name||x.show).replace(/公演/g,''))>=Math.min(3,tn.length);
+      const pickPerf=d=>{const day=(S.sched[d]||[]).filter(nameOk);return day.find(x=>time&&x.time===time)||(!time&&day.length===1?day[0]:null)||(!time&&tn.length>=2?day[0]:null)};
+      let date='',perf=null,guess=false;
+      if(m){const mo=+m[1],da=+m[2],Y=+today().slice(0,4),lim=addDays(prev,theater?60:150);
+        // 丸数字・数字の読み違いに備えて候補を作り、予定に実在する日付を優先する
+        const cand=[];for(const mm of (noMonth?[1,2,3,4,5,6,7,8,9,10,11,12]:[mo,mo+10,mo-10]))for(const dd of [da,da+10,da+20,da-10,da-20])for(const y of [Y+1,Y,Y-1]){if(mm<1||mm>12||dd<1||dd>31)continue;const ds=y+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+          const diff=(new Date(ds)-new Date(prev))/864e5;if(diff>(theater?75:200))continue;
+          // 直前の応募の日付に近いほど良い。未来側・読み違い候補・予定にない日は減点
+          const sc=(diff>0?diff*2:-diff)+((noMonth||mm===mo)&&dd===da?0:30)+(theater&&!pickPerf(ds)?40:0);cand.push({ds,sc})}
+        cand.sort((a,b)=>a.sc-b.sc);const c=cand[0];
+        if(!c)return;date=c.ds;if(theater){perf=pickPerf(date);prev=date}
+      }else{date=prev;guess=true}
+      const name=theater?(perf?(shows()[perf.showKey]?.name||perf.show):(pk?shows()[pk].name:normShowName((title.match(/[「『`'][^」』]*[」』]?.*?公演/)||[''])[0].replace(/^[`']/,'「')))):
+        title.replace(/^\d{1,2}月\d{1,2}日/,'').replace(/[`']/g,'「').replace(/[。.…‥_]+$/,'…');
+      let frame=frameOf(frameRaw.replace(/\s/g,''));if(status==='当選'&&frame===FRAMES[7]);
+      out.push({file:i,theater,date,time,guess,perfId:perf?perf.id:'',showName:name,frame:frame||frameRaw,frameRaw,status:(status==='当選'&&frame===FRAMES[7])?'お見送り':status});
+    });
   }
   $('#st').textContent='この端末に保存';
-  // 同じ公演・同じ枠の重複（スクショが重なっている場合）をまとめる
-  const seen=new Set();return out.filter(e=>{const k=e.date+e.time+e.frame;if(seen.has(k))return false;seen.add(k);return true});
+  // スクショの重なりで同じ応募が2回出たらまとめる
+  const seen=new Map();return out.filter(e=>{const k=(e.theater?e.date+e.time+e.showName:e.showName)+'|'+e.frameRaw;const f=seen.get(k);if(f!=null&&f!==e.file)return false;seen.set(k,e.file);return true});
 }
-const findApp=e=>{const L=realApps();return L.find(a=>(e.perfId?a.perfId===e.perfId:(a.date===e.date&&a.time===e.time))&&(a.frame||'')===e.frame)};
+const findApp=e=>{const L=realApps();return e.theater?L.find(a=>!a.event&&(e.perfId?a.perfId===e.perfId:(a.date===e.date&&a.time===e.time))&&(a.frame||'')===e.frame)
+  :L.find(a=>a.event&&a.title===e.showName&&(a.frame||'')===e.frame)};
 function reviewHistory(list){
   if(!list.length){toast('応募を読み取れませんでした');return}
-  const row=(e,i)=>{const a=findApp(e);const same=a&&a.status===e.status;e.appId=a?a.id:'';
-    return '<div class="card" style="padding:10px;margin:8px 0"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-hi="'+i+'"'+(same?'':' checked')+' style="margin-top:4px">'
-     +'<span><strong>'+esc(dLabel(e.date).md+' '+e.time+' '+(e.showName||'（公演名不明）'))+'</strong><br><span class="mut">'+(a?(same?'記録済み（変更なし）':'記録済み：'+esc(a.status)+' → 更新'):'新しく追加')+(e.perfId?'':'・予定にない公演')+'</span></span></label>'
-     +'<div class="row" style="margin-top:6px"><select data-hf="'+i+'" style="flex:1 1 160px">'+'<option value="">（枠を選択）</option>'+FRAMES.map(o=>'<option'+(o===e.frame?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>'
-     +'<select data-hs="'+i+'" style="flex:0 1 150px">'+(e.status?'':'<option value="" selected>（結果を選択）</option>')+STS.map(o=>'<option value="'+o+'"'+(o===e.status?' selected':'')+'>'+(o==='お見送り'?'お見送り当選':o)+'</option>').join('')+'</select></div></div>'};
-  const n=list.filter(e=>{const a=findApp(e);return !(a&&a.status===e.status)}).length;
-  sheet('<h2 style="font-size:22px">読み取った応募</h2><p class="mut">'+list.length+'件を読み取りました（新規・更新 '+n+'件）。内容を確認して保存してください。「購入済み」は当選として扱います。</p>'
-   +list.map(row).join('')+'<div class="row" style="margin-top:10px"><button class="btn" id="hSave">チェックしたものを保存</button><button class="btn sub" id="hCancel">閉じる</button></div>');
+  const frameSel=(e,i)=>'<select data-hf="'+i+'" style="flex:1 1 160px"><option value="">（枠を選択）</option>'+[...new Set([...FRAMES,...(e.frame&&!FRAMES.includes(e.frame)?[e.frame]:[])])].map(o=>'<option'+(o===e.frame?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+  const row=(e,i)=>{const a=findApp(e);const same=a&&a.status===e.status;const cancel=e.status==='キャンセル';
+    const note=cancel?'キャンセル済み（取り込みません）':a?(same?'記録済み（変更なし）':'記録済み：'+esc(stLabel(a.status))+' → 更新'):'新しく追加';
+    return '<div class="card" style="padding:10px;margin:8px 0"><label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-hi="'+i+'"'+(same||cancel?'':' checked')+' style="margin-top:4px">'
+     +'<span>'+(e.theater?'':'<span class="chip">ライブ・イベント</span> ')+'<strong>'+esc((e.guess?'':dLabel(e.date).md+' ')+(e.time?e.time+' ':'')+(e.showName||'（名前不明）'))+'</strong><br><span class="mut">'+note+(e.theater&&!e.perfId?'・予定にない公演':'')+(e.guess?'・日付は応募時期から推定':'')+'</span></span></label>'
+     +'<div class="row" style="margin-top:6px">'+frameSel(e,i)
+     +'<select data-hs="'+i+'" style="flex:0 1 170px">'+(e.status&&!cancel?'':'<option value="" selected>（結果を選択）</option>')+STS_ALL.map(o=>'<option value="'+o+'"'+(o===e.status?' selected':'')+'>'+stLabel(o)+'</option>').join('')+'</select></div></div>'};
+  const n=list.filter(e=>{const a=findApp(e);return e.status!=='キャンセル'&&!(a&&a.status===e.status)}).length;
+  const ev=list.filter(e=>!e.theater).length;
+  sheet('<h2 style="font-size:22px">読み取った応募</h2><p class="mut">'+list.length+'件を読み取りました（新規・更新 '+n+'件'+(ev?'、うちライブ・イベント '+ev+'件':'')+'）。確認して保存してください。「購入済み」は当選、「期限切れ」は当選（支払期限切れ）として扱います。キャンセル済みは取り込みません。</p>'
+   +'<div class="row"><button class="btn sm sub" id="hAll">すべてチェック</button><button class="btn sm sub" id="hNone">すべて外す</button></div>'
+   +list.map(row).join('')+'<div class="row" style="margin-top:10px;position:sticky;bottom:0;background:var(--bg);padding:8px 0"><button class="btn" id="hSave">チェックしたものを保存</button><button class="btn sub" id="hCancel">閉じる</button></div>');
+  $('#hAll').onclick=()=>document.querySelectorAll('[data-hi]').forEach(c=>c.checked=true);
+  $('#hNone').onclick=()=>document.querySelectorAll('[data-hi]').forEach(c=>c.checked=false);
   $('#hCancel').onclick=closeSheet;
-  $('#hSave').onclick=()=>{let c=0,miss=0,nr=0;
-    list.forEach((e,i)=>{if(!$('[data-hi="'+i+'"]').checked)return;const fr=$('[data-hf="'+i+'"]').value,stv=$('[data-hs="'+i+'"]').value;if(!stv){miss++;return}
-      const p=e.perfId&&findPerf(e.perfId);const ex=findApp({...e,frame:fr});const key=ex?ex.id:newKey();const a={...(ex?app(ex.id):{})};
-      if(p)Object.assign(a,{perfId:p.id,date:p.date,time:p.time,showKey:p.showKey,members:p.members});
+  $('#hSave').onclick=()=>{let c=0,miss=0,nr=0;const usedK=new Set();
+    list.forEach((e,i)=>{if(!$('[data-hi="'+i+'"]').checked)return;const fr=$('[data-hf="'+i+'"]').value,stv=$('[data-hs="'+i+'"]').value;if(!stv){miss++;return}});
+    if(miss){toast('結果が未選択のものが'+miss+'件あります');return}
+    list.forEach((e,i)=>{if(!$('[data-hi="'+i+'"]').checked)return;const fr=$('[data-hf="'+i+'"]').value,stv=$('[data-hs="'+i+'"]').value;
+      let ex=findApp({...e,frame:fr});if(ex&&usedK.has(ex.id))ex=null;const key=ex?ex.id:newKey();usedK.add(key);const a={...(ex?app(ex.id):{})};const p=e.perfId&&findPerf(e.perfId);
+      if(!e.theater)Object.assign(a,{event:true,title:e.showName,perfId:'',date:ex&&!e.guess?e.date:(ex?a.date:e.date),time:'',dateGuess:ex?a.dateGuess:e.guess,showKey:'',members:[]});
+      else if(p)Object.assign(a,{perfId:p.id,date:p.date,time:p.time,showKey:p.showKey,members:p.members});
       else Object.assign(a,{perfId:'',date:e.date,time:e.time,showKey:a.showKey||keyFromName(e.showName),members:a.members||[]});
       a.frame=fr;a.status=stv;S.apps[key]=a;c++;
       // 当選なら観覧記録の下書きを作る（座席・入場順はあとで入力）
       if(isWin(stv)&&p&&!Object.values(S.recs).some(r=>r.perfId===p.id)){const bt=(p.tags||[]).find(t=>/生誕祭$/.test(t));
-        const r={id:'rec-'+Date.now().toString(36)+(i),perfId:p.id,date:p.date,time:p.time,showKey:p.showKey,members:p.members,seat:'',order:'',songs:'',under:'',memo:'',photos:[],frame:fr,ticket:'',kind:stv==='お見送り'?'お見送り':'入場',bday:bt?bt.replace(/生誕祭$/,''):'',draft:true};
+        const r={id:'rec-'+Date.now().toString(36)+i,perfId:p.id,date:p.date,time:p.time,showKey:p.showKey,members:p.members,seat:'',order:'',songs:'',under:'',memo:'',photos:[],frame:fr,ticket:'',kind:stv==='お見送り'?'お見送り':'入場',bday:bt?bt.replace(/生誕祭$/,''):'',draft:true};
         S.recs[r.id]=r;persist(r.id,r);nr++}});
-    if(miss){toast('結果が未選択のものが'+miss+'件あります');return}
     saveApps();closeSheet();render();toast(c+'件の応募を保存しました'+(nr?'（観覧記録の下書き'+nr+'件も作成）':''))};
 }
 $('#appFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
   try{reviewHistory(await readHistory(files))}catch(err){console.error(err);$('#st').textContent='この端末に保存';toast('読み取りに失敗しました。通信状況を確認してください')}};
 const rate=(w,l)=>w+l?Math.round(w/(w+l)*100)+'%':'—';
 function renderApps(){
-  const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
-  const w=L.filter(a=>a.status==='当選').length,o=L.filter(a=>a.status==='お見送り').length,l=L.filter(a=>a.status==='落選').length,p=L.filter(a=>a.status==='応募中').length;
-  $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o,l)+'</b>当選率（お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div></div>'
-   +(L.length?L.map(a=>{const dl=dLabel(a.date);return '<article class="card appi"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(a.time||'')+'</div><strong>'+esc(shows()[a.showKey]?.name||'（公演名なし）')+'</strong>'
+  const L=appList().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));const T=L.filter(a=>!a.event);
+  const w=T.filter(a=>a.status==='当選').length,o=T.filter(a=>a.status==='お見送り').length,l=T.filter(a=>a.status==='落選').length,p=T.filter(a=>a.status==='応募中').length,x=T.filter(a=>a.status==='期限切れ').length;
+  const E=L.filter(a=>a.event),ew=E.filter(a=>won(a.status)).length,el=E.filter(a=>a.status==='落選').length;
+  $('#appBody').innerHTML='<div class="kpi" style="margin-top:10px"><div><b>'+rate(w+o+x,l)+'</b>公演の当選率（お見送り含む）</div><div><b>'+w+'</b>当選（入場）</div><div><b>'+o+'</b>お見送り当選</div><div><b>'+l+'</b>落選</div><div><b>'+p+'</b>結果待ち</div>'+(x?'<div><b>'+x+'</b>支払期限切れ</div>':'')+(E.length?'<div><b>'+rate(ew,el)+'</b>ライブ・イベントの当選率（'+E.length+'件）</div>':'')+'</div>'
+   +(L.length?L.map(a=>{const dl=dLabel(a.date);return '<article class="card appi"><div><div class="mut">'+(a.event?'<span class="chip">ライブ・イベント</span> ':'')+dl.y+'/'+dl.md+(a.dateGuess?'ごろ（推定）':'('+dl.wd+') '+esc(a.time||''))+'</div><strong>'+esc(appName(a))+'</strong>'
      +(a.frame?'<div class="mut">'+esc(a.frame)+'</div>':'')+(a.ticket?'<div>チケット番号 <strong>'+esc(a.ticket)+'</strong></div>':'')+(a.memo?'<div class="mut">'+esc(a.memo)+'</div>':'')
      +(a.virtual?'<div style="margin-top:6px"><span class="chip tag">'+(a.status==='お見送り'?'お見送り当選':'当選')+'</span><span class="mut">観覧記録から</span></div></div><button class="btn sm sub" data-ropen="'+esc(a.rec)+'">記録を開く</button></article>'
-       :'<div style="margin-top:6px">'+seg(a.id,a.status)+'</div></div><button class="btn sm sub" data-aopen="'+esc(a.id)+'">編集</button></article>')}).join('')
+       :'<div style="margin-top:6px">'+(a.status==='期限切れ'?'<span class="chip">当選（支払期限切れ）</span>':'')+seg(a.id,a.status)+'</div></div><button class="btn sm sub" data-aopen="'+esc(a.id)+'">編集</button></article>')}).join('')
    :'<div class="card"><p>まだ応募がありません。「予定」の各公演の「応募する」ボタンか、「応募を追加」から記録できます。</p></div>');
 }
 $('#appBody').addEventListener('click',e=>{const id=e.target.dataset.aopen;if(id)openApp(id);const rid=e.target.dataset.ropen;if(rid)openRec(rid)});
@@ -812,7 +859,7 @@ const LIGHT={ink:'#2b0d1e',bg:'#ffffff',pk2:'#ffd9ea',pk3:'#fff0f6',pink:'#e4007
 function svgImg(svg){return new Promise((res,rej)=>{svg=svg.replace(/var\(--(\w+)\)/g,(_,k)=>LIGHT[k]||'#000').replace('<svg ','<svg width="604" height="616" ');const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
 async function makeShareImage(year){
   const R=Object.values(S.recs).filter(r=>r.date&&(!year||r.date.startsWith(year)));
-  const AL=appList().filter(a=>!year||(a.date||'').startsWith(year));
+  const AL=appList().filter(a=>!a.event&&(!year||(a.date||'').startsWith(year)));
   const win=AL.filter(a=>isWin(a.status)).length,lose=AL.filter(a=>a.status==='落選').length;
   const ords=R.map(r=>+r.order).filter(x=>x>0);
   const seats={};R.forEach(r=>{if(r.seat)seats[r.seat]=(seats[r.seat]||0)+1});
@@ -860,9 +907,9 @@ $('#shSave').onclick=async()=>{if(!shareBlob)return;const name='gekijo-note-'+($
 $('#shBtn').onclick=doShareImage;$('#shYear').onchange=()=>{$('#shPrev').innerHTML='';$('#shSave').hidden=true};
 /* ---------- 統計 ---------- */
 function renderStats(){
-  const R=Object.values(S.recs);const AL=appList();
-  const win=AL.filter(a=>isWin(a.status)).length,lose=AL.filter(a=>a.status==='落選').length,omi=AL.filter(a=>a.status==='お見送り').length;
-  const grp=(f)=>{const o={};AL.forEach(a=>{if(!decided(a.status))return;[].concat(f(a)).forEach(k=>{if(k==null)return;o[k]=o[k]||{w:0,l:0};isWin(a.status)?o[k].w++:o[k].l++})});return o};
+  const R=Object.values(S.recs);const AL=appList().filter(a=>!a.event);
+  const win=AL.filter(a=>won(a.status)).length,lose=AL.filter(a=>a.status==='落選').length,omi=AL.filter(a=>a.status==='お見送り').length;
+  const grp=(f)=>{const o={};AL.forEach(a=>{if(!decided(a.status))return;[].concat(f(a)).forEach(k=>{if(k==null)return;o[k]=o[k]||{w:0,l:0};won(a.status)?o[k].w++:o[k].l++})});return o};
   const rateTbl=(title,o,order)=>{const ks=order?order.filter(k=>o[k]):Object.keys(o).sort((a,b)=>(o[b].w+o[b].l)-(o[a].w+o[a].l));
     return '<div class="card"><h3>'+title+'</h3>'+(ks.length?ks.map(k=>{const v=o[k];const r=v.w/(v.w+v.l);return '<div class="bar" style="grid-template-columns:8em 1fr 6.5em"><span>'+esc(k)+'</span><i style="width:'+Math.max(2,r*100)+'%"></i><span>'+Math.round(r*100)+'%（'+v.w+'/'+(v.w+v.l)+'）</span></div>'}).join(''):'<p class="mut">当落の結果がまだありません。</p>')+'</div>'};
   const favs=S.meta.favs;
@@ -871,7 +918,7 @@ function renderStats(){
   const top=Object.entries(seats).sort((a,b)=>b[1]-a[1])[0];
   const mc={};R.forEach(r=>(r.members||[]).forEach(m=>{if(!/全メンバー|全員/.test(m))mc[m]=(mc[m]||0)+1}));
   const ml=Object.entries(mc).sort((a,b)=>b[1]-a[1]).slice(0,20);const mmax=ml[0]?.[1]||1;
-  const per={};AL.forEach(a=>{const k=a.showKey||'?';per[k]=per[k]||{w:0,l:0,v:0};if(isWin(a.status))per[k].w++;if(a.status==='落選')per[k].l++});
+  const per={};AL.forEach(a=>{const k=a.showKey||'?';per[k]=per[k]||{w:0,l:0,v:0};if(won(a.status))per[k].w++;if(a.status==='落選')per[k].l++});
   R.forEach(r=>{const k=r.showKey||'?';per[k]=per[k]||{w:0,l:0,v:0};per[k].v++});
   const byOrd=R.filter(r=>r.order&&r.seat).sort((a,b)=>a.order-b.order);
   $('#statBody').innerHTML='<h2 style="font-size:24px;margin-bottom:10px">統計</h2><div class="kpi">'
