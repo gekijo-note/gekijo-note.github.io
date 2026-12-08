@@ -639,7 +639,7 @@ function openRec(recId,perfId,preset){
     else{r.date=$('#rDate').value;r.time=$('#rTime').value.trim();r.showKey=keyFromName($('#rShow').value);r.members=splitNames($('#rMem').value)}
     r.ticket=$('#rTicket').value.trim();r.bday=norm($('#rBday').value).replace(/生誕祭$/,'');if(r.bday)r.bday=fixName(r.bday);{const known=new Set(allNames());const add=[...(r.members||[]),r.bday].filter(m=>m&&!known.has(m)&&m.length<=10&&!/全メンバー|全員/.test(m));if(add.length){S.meta.extra=[...new Set([...(S.meta.extra||[]),...add])];CANON=null;saveMeta()}}r.order=$('#rOrder').value;r.memo=$('#rMemo').value;r.frame=$('#rFrame').value;r.kind=r.kind||'入場';
     if(r.perfId){const mine=appsOf(r.perfId);if(!mine.some(a=>isWin(a.status))){const pend=mine.find(a=>a.status==='応募中'&&(!r.frame||!a.frame||a.frame===r.frame));if(pend){S.apps[pend.id]={...app(pend.id),status:r.kind==='お見送り'?'お見送り':'当選',frame:pend.frame||r.frame,ticket:app(pend.id).ticket||r.ticket};saveApps()}}}
-    S.recs[r.id]=r;persist(r.id,r);closeSheet();toast('保存しました');render();
+    delete r.draft;    S.recs[r.id]=r;persist(r.id,r);closeSheet();toast('保存しました');render();
   };
 }
 $('#newRec').onclick=()=>openRec(null,null);
@@ -653,7 +653,7 @@ function renderRecs(){
   if(ALL.length&&!L.length){$('#recList').innerHTML='<div class="card"><p class="mut">条件に合う記録はありません。</p></div>';return}
   if(!L.length){$('#recList').innerHTML='<div class="card"><p>まだ記録がありません。「予定」の公演から「記録する」を押すか、右上の「記録を追加」から始めてください。</p></div>';return}
   $('#recList').innerHTML=L.map(r=>{const dl=dLabel(r.date);const sh=shows()[r.showKey];
-    return '<article class="card rec ticket"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(r.time||'')+'</div><h3>'+esc(sh?sh.name:'（公演名なし）')+'</h3>'+(r.bday?'<span class="chip tag">'+esc(r.bday)+'生誕祭</span>':'')
+    return '<article class="card rec ticket"><div><div class="mut">'+dl.y+'/'+dl.md+'('+dl.wd+') '+esc(r.time||'')+'</div><h3>'+esc(sh?sh.name:'（公演名なし）')+'</h3>'+(r.draft?'<span class="chip">下書き（座席・入場順を入力してください）</span>':'')+(r.bday?'<span class="chip tag">'+esc(r.bday)+'生誕祭</span>':'')
     +'<div>'+(r.kind==='お見送り'?(r.seat?seatName(r.seat)+'（お見送り当選から入場）':'お見送り（ロビー）'):seatName(r.seat))+(r.frame?'<span class="mut">　'+esc(r.frame)+'</span>':'')+(r.ticket?'<span class="mut">　チケット '+esc(r.ticket)+'</span>':'')+'</div>'
     +(r.memo?'<p style="margin:6px 0;white-space:pre-wrap">'+esc(r.memo)+'</p>':'')
     +(r.photos&&r.photos.length?'<div class="photos">'+r.photos.map(p=>'<img data-ph="'+esc(p.id)+'" alt="写真">').join('')+'</div>':'')
@@ -772,14 +772,18 @@ function reviewHistory(list){
   sheet('<h2 style="font-size:22px">読み取った応募</h2><p class="mut">'+list.length+'件を読み取りました（新規・更新 '+n+'件）。内容を確認して保存してください。「購入済み」は当選として扱います。</p>'
    +list.map(row).join('')+'<div class="row" style="margin-top:10px"><button class="btn" id="hSave">チェックしたものを保存</button><button class="btn sub" id="hCancel">閉じる</button></div>');
   $('#hCancel').onclick=closeSheet;
-  $('#hSave').onclick=()=>{let c=0,miss=0;
+  $('#hSave').onclick=()=>{let c=0,miss=0,nr=0;
     list.forEach((e,i)=>{if(!$('[data-hi="'+i+'"]').checked)return;const fr=$('[data-hf="'+i+'"]').value,stv=$('[data-hs="'+i+'"]').value;if(!stv){miss++;return}
       const p=e.perfId&&findPerf(e.perfId);const ex=findApp({...e,frame:fr});const key=ex?ex.id:newKey();const a={...(ex?app(ex.id):{})};
       if(p)Object.assign(a,{perfId:p.id,date:p.date,time:p.time,showKey:p.showKey,members:p.members});
       else Object.assign(a,{perfId:'',date:e.date,time:e.time,showKey:a.showKey||keyFromName(e.showName),members:a.members||[]});
-      a.frame=fr;a.status=stv;S.apps[key]=a;c++});
+      a.frame=fr;a.status=stv;S.apps[key]=a;c++;
+      // 当選なら観覧記録の下書きを作る（座席・入場順はあとで入力）
+      if(isWin(stv)&&p&&!Object.values(S.recs).some(r=>r.perfId===p.id)){const bt=(p.tags||[]).find(t=>/生誕祭$/.test(t));
+        const r={id:'rec-'+Date.now().toString(36)+(i),perfId:p.id,date:p.date,time:p.time,showKey:p.showKey,members:p.members,seat:'',order:'',songs:'',under:'',memo:'',photos:[],frame:fr,ticket:'',kind:stv==='お見送り'?'お見送り':'入場',bday:bt?bt.replace(/生誕祭$/,''):'',draft:true};
+        S.recs[r.id]=r;persist(r.id,r);nr++}});
     if(miss){toast('結果が未選択のものが'+miss+'件あります');return}
-    saveApps();closeSheet();render();toast(c+'件の応募を保存しました')};
+    saveApps();closeSheet();render();toast(c+'件の応募を保存しました'+(nr?'（観覧記録の下書き'+nr+'件も作成）':''))};
 }
 $('#appFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
   try{reviewHistory(await readHistory(files))}catch(err){console.error(err);$('#st').textContent='この端末に保存';toast('読み取りに失敗しました。通信状況を確認してください')}};
