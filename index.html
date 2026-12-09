@@ -67,6 +67,9 @@ nav.tabs button.on{color:var(--pink);box-shadow:inset 0 3px 0 var(--pink)}
 .amb{color:var(--mut)}
 .stage{width:100%;max-width:520px;display:block;margin:4px auto;touch-action:manipulation}
 .mvwho{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}.mvwho .who{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:14px}.mvwho .who i{width:12px;height:12px;background:var(--c);display:inline-block}.mvwho .who small{font-weight:400;color:var(--mut);font-size:12px}.mvwho .who.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}.mvwho .who:disabled{opacity:.45}
+.mvnow{display:flex;align-items:center;gap:10px;margin:6px 0}.cueb{flex:1;text-align:center;border-radius:12px;padding:6px 10px;font-weight:700;font-size:14px;background:var(--bg);border:1px dashed var(--line);color:var(--mut)}.cueb.on{background:var(--pink);border:none;color:#fff;font-size:20px;letter-spacing:.05em}
+.mvwhere{display:flex;gap:8px;flex-wrap:wrap}.mvwhere span{flex:1 1 140px;display:flex;flex-direction:column;border:2px solid;border-radius:12px;padding:4px 10px;background:var(--card)}.mvwhere small{font-size:12px;color:var(--mut)}.mvwhere b{font-size:22px;line-height:1.2}
+.mvpick{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);font-size:15px}.mvpick input{width:22px;height:22px}
 .mvhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.xbtn{flex:0 0 auto;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1}
 .mvpad{display:flex;flex-direction:column;gap:6px;margin-top:8px}.mvpad .pr{display:flex;gap:4px;align-items:center}.mvpad .pc{justify-content:center}.mvpad .pl{flex:0 0 3.4em;font-size:12px;font-weight:700;color:var(--mut)}.mvpad .pn{flex:1 1 0;min-width:0;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:16px;padding:0}.mvpad .pn.wide{flex:0 1 auto;padding:0 14px}.mvpad .pn.on{background:var(--pink);border-color:var(--pink);color:#fff}.mvpad .pn:active{background:var(--pk3)}
 .mvb{margin-left:0;display:block;margin-top:4px;font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:4px 10px;min-height:32px}.mvb.on{background:var(--pk3);border-color:var(--pink);color:var(--pink);font-weight:700}
@@ -514,9 +517,11 @@ function posHTML(p){
   const setl=SL?'<details class="setl"><summary>曲ごとの出演を見る</summary><ol>'+SL.map(x=>'<li><b>'+esc(x[0])+'</b> '+esc(x[1])+'<div class="mut">'+(x[2]?x[2].split(',').map(q=>{const pp=r.P.find(z=>norm(z)===norm(q))||q;return who(pp)}).join('・'):'全員')+'</div></li>').join('')+'</ol></details>':'';
   const favPos=r.P.filter(pp=>byPos[pp]&&S.meta.favs.includes(byPos[pp])&&Object.keys((S.moves[p.showKey]||{})[pp]||{}).length);
   const favAll=r.P.filter(pp=>byPos[pp]&&S.meta.favs.includes(byPos[pp]));
+  const withMv=r.P.filter(pp=>Object.keys((S.moves[p.showKey]||{})[pp]||{}).length);
+  const pickBtn=withMv.length>1?'<button class="btn sm sub" data-mvpick="'+esc(p.id)+'" style="margin:0 0 8px">選んでまとめて見る</button>':'';
   const favEdit=favAll.length>1?'<button class="btn sm sub" data-mvfaved="'+esc(favAll.join('|'))+'" data-mvperf="'+esc(p.id)+'" style="margin:0 0 8px">推しメンの動きをまとめて登録</button>':'';
   const favBtn=favPos.length?'<button class="btn sm" data-mvfav="'+esc(favPos.join('|'))+'" data-mvperf="'+esc(p.id)+'" style="margin-bottom:8px">推しメンの動きを見る（'+favPos.map(pp=>esc(byPos[pp])).join('・')+'）</button>':'';
-  return '<div class="row" style="gap:6px">'+favBtn+favEdit+'</div><p class="mut" style="margin:0 0 6px">ポジション名の下、そのポジションが出るユニット曲です（全員曲は省略）。</p><table>'+rows+'</table>'+setl+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
+  return '<div class="row" style="gap:6px">'+favBtn+pickBtn+favEdit+'</div><p class="mut" style="margin:0 0 6px">ポジション名の下、そのポジションが出るユニット曲です（全員曲は省略）。</p><table>'+rows+'</table>'+setl+(outside.length?'<p class="mut">ユニット表記にないポジション：'+outside.map(esc).join('・')+'</p>':'')+(r.cut?'<p class="mut">組み合わせが多いため一部のみ判定しています。</p>':'');
 }
 
 /* ---------- 立ち位置メモ（演目×ポジション×曲） ---------- */
@@ -535,7 +540,10 @@ function stageSVG(layers,opt){opt=opt||{};
   (layers||[]).forEach((L,li)=>{const pts=L.pts||[];const off=(li-(layers.length-1)/2)*9;
     if(L.path&&pts.length>1){let d='';pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);d+=(i?'L':'M')+x.toFixed(1)+' '+(y+off).toFixed(1)});g+='<path d="'+d+'" fill="none" stroke="'+L.color+'" stroke-width="2.5" stroke-opacity="'+(L.faint?'.25':'.6')+'" stroke-linejoin="round"/>'}
     pts.forEach((q,i)=>{let [x,y]=mvXY(q.x);let yy=y+off;const big=q.big;const r=big?15:10;
-      if(big&&opt.anim){g+='<g class="cur" data-li="'+li+'"'+(q.via?' data-via="1"':'')+' data-x="'+x+'" data-y="'+yy+'" transform="translate('+x+' '+yy+')">';x=0;yy=0}
+      if(big&&opt.anim){g+='<g class="cur" data-li="'+li+'"'+(q.via?' data-via="1"':'')+' data-x="'+x+'" data-y="'+yy+'" transform="translate('+x+' '+yy+')">';
+        if(Math.abs(q.x)<=7.5){const dy=216-yy;g+='<line x1="0" y1="14" x2="0" y2="'+dy+'" stroke="'+L.color+'" stroke-width="2" stroke-dasharray="4 3"/><rect x="-11" y="'+(dy-2)+'" width="22" height="20" rx="4" fill="none" stroke="'+L.color+'" stroke-width="3"/>'}
+        if(q.lab){const ly=-24-li*20;g+='<text x="0" y="'+ly+'" font-size="18" font-weight="800" fill="'+L.color+'" stroke="#fff" stroke-width="5" paint-order="stroke" text-anchor="middle">'+esc(q.lab)+'</text>'}
+        x=0;yy=0}
       g+=(L.square?'<rect x="'+(x-r)+'" y="'+(yy-r)+'" width="'+(2*r)+'" height="'+(2*r)+'" rx="3"':'<circle cx="'+x+'" cy="'+yy+'" r="'+r+'"')+' fill="'+L.color+'" fill-opacity="'+(q.dim?'.3':'1')+'" stroke="#fff" stroke-width="'+(big?2:0)+'"/>'
        +(q.t!=null?'<text x="'+x+'" y="'+(yy+5)+'" font-size="'+(big?15:11)+'" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">'+esc(q.t)+'</text>':'')+(big&&opt.anim?'</g>':'')});
   });
@@ -609,6 +617,14 @@ function mvAlign(lists){const G=lists.map(st=>{const g=[[]];(st||[]).forEach(q=>
   // 区切りの前に終わった人は、直前の位置にとどまる
   for(let r=1;r<rows.length;r++)rows[r]=rows[r].map((q,i)=>q||rows[r-1][i]);
   return rows}
+function openMovePick(perf){const k=perf.showKey;const r=solve(perf.members.map(canon),shows()[k]);const byPos={};if(r)for(const m of r.known){const a=[...r.poss[m]];if(a.length===1&&a[0])byPos[a[0]]=m}
+  const P=(r?r.P:[]).filter(pp=>Object.keys((S.moves[k]||{})[pp]||{}).length);
+  sheet('<div class="mvhead"><h2 style="font-size:20px;margin:0">まとめて見る人を選ぶ</h2><button class="xbtn" id="mpX" aria-label="閉じる">×</button></div><p class="mut">立ち位置メモがあるポジションです。4人まで選べます。</p>'
+   +P.map(pp=>'<label class="mvpick"><input type="checkbox" value="'+esc(pp)+'"'+(byPos[pp]&&S.meta.favs.includes(byPos[pp])?' checked':'')+'><span><b>'+esc(byPos[pp]||'—')+'</b><small class="mut">　'+esc(pp)+'ポジ</small></span></label>').join('')
+   +'<div class="row" style="margin-top:10px"><button class="btn" id="mpGo">見る</button><button class="btn sub" id="mpC">閉じる</button></div>');
+  $('#mpX').onclick=closeSheet;$('#mpC').onclick=closeSheet;
+  $('#mpGo').onclick=()=>{const sel=[...document.querySelectorAll('.mvpick input:checked')].map(c=>c.value);if(!sel.length){toast('1人以上選んでください');return}if(sel.length>4){toast('4人までにしてください');return}openMoveView(k,sel,perf)};
+}
 function openMoveView(k,positions,perf){
   const byPos={};if(perf){const r=solve(perf.members.map(canon),shows()[k]);if(r)for(const m of r.known){const a=[...r.poss[m]];if(a.length===1&&a[0])byPos[a[0]]=m}}
   const songs=(SETLISTS[k]||[]).filter(x=>positions.some(pp=>((S.moves[k]||{})[pp]||{})[x[0]]));
@@ -630,14 +646,17 @@ function openMoveView(k,positions,perf){
   const draw=()=>{const [no,title]=songs[si];const lists=positions.map(pp=>(((S.moves[k]||{})[pp]||{})[no])||[]);const rows=mvAlign(lists);t=Math.min(t,Math.max(0,rows.length-1));
     const who=pp=>byPos[pp]?byPos[pp]:pp+'ポジ';
     const layers=positions.map((pp,i)=>{const seq=[];for(let r=0;r<=t;r++){const q=rows[r]&&rows[r][i];if(q&&seq[seq.length-1]!==q)seq.push(q)}
-      return {color:MVC[i%4],square:i%2===1,path:true,pts:seq.map((q,j)=>({x:q.x,via:q.via,t:j===seq.length-1?(lists[i].indexOf(q)+1):null,big:j===seq.length-1,dim:j!==seq.length-1}))}});
+      return {color:MVC[i%4],square:i%2===1,path:true,pts:seq.map((q,j)=>({x:q.x,via:q.via,lab:mvLabQ(q),t:j===seq.length-1?(lists[i].indexOf(q)+1):null,big:j===seq.length-1,dim:j!==seq.length-1}))}});
     const cues=rows[t]?rows[t].filter(Boolean).map(q=>q.cue).filter(Boolean):[];
+    let nx=-1,nc='';for(let r=t+1;r<rows.length;r++){const c=rows[r].filter(Boolean).map(q=>q.cue).filter(Boolean);if(c.length){nx=r;nc=c[0];break}}
+    const banner=cues.length?'<div class="cueb on">♪ '+esc([...new Set(cues)].join('・'))+'</div>':(nc?'<div class="cueb">次は '+esc(nc)+'（あと'+(nx-t)+'つ）</div>':'<div class="cueb">ラストまで</div>');
     const sy=$('#sheet').classList.contains('on')?$('#sheet').scrollTop:0;
     sheet('<div class="mvhead"><h2 style="font-size:20px;margin:0">'+esc(shows()[k].name)+'</h2><button class="xbtn" id="mvX" aria-label="閉じる">×</button></div>'
      +'<div class="mvlegend">'+positions.map((pp,i)=>'<span><i style="background:'+MVC[i%4]+';border-radius:'+(i%2?'3px':'50%')+'"></i>'+esc(who(pp))+(byPos[pp]?'<small class="mut">（'+esc(pp)+'ポジ）</small>':'')+'</span>').join('')+'</div>'
      +'<div class="mvsongs">'+songs.map((x,j)=>'<button class="chip'+(j===si?' fav':'')+'" data-vs="'+j+'">'+esc(x[0])+'</button>').join('')+'</div>'
      +'<h3 style="margin:10px 0 0;font-size:17px">'+esc(no+' '+title)+'</h3>'
-     +'<p class="mvstep"><b>'+(rows.length?(t+1)+' / '+rows.length:'—')+'</b>'+(cues.length?' <span class="cue">'+esc([...new Set(cues)].join('・'))+'</span>':'')+'　'+positions.map((pp,i)=>{const q=rows[t]&&rows[t][i];return '<span style="color:'+MVC[i%4]+';font-weight:700">'+esc(who(pp))+' '+(q?esc(mvLabQ(q)):'—')+'</span>'}).join('　')+'</p>'
+     +'<div class="mvnow"><span class="mut">'+(rows.length?(t+1)+' / '+rows.length:'—')+'</span>'+banner+'</div>'
+     +'<div class="mvwhere">'+positions.map((pp,i)=>{const q=rows[t]&&rows[t][i];return '<span style="border-color:'+MVC[i%4]+'"><small>'+esc(who(pp))+'</small><b style="color:'+MVC[i%4]+'">'+(q?esc(mvLabQ(q))+(q.hana?'':'番'):'—')+'</b></span>'}).join('')+'</div>'
      +'<div id="mvView">'+stageSVG(layers,{anim:true})+'</div>'
      +'<input type="range" id="mvT" min="0" max="'+Math.max(0,rows.length-1)+'" value="'+t+'" aria-label="曲の進み" style="width:100%;margin:6px 0">'
      +'<div class="row"><button class="btn sub" id="mvB"'+(t?'':' disabled')+'>◀ 前</button><button class="btn" id="mvF">'+(t<rows.length-1?'次 ▶':(si<songs.length-1?'次の曲 ▶':'最初から'))+'</button></div>'
@@ -784,6 +803,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.seg button[data
 $('#schedList').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mvpos){const pf=findPerf(b.dataset.mvperf);const pp=b.dataset.mvpos;if(Object.keys((S.moves[pf.showKey]||{})[pp]||{}).length)openMoveView(pf.showKey,[pp],pf);else openMoveEdit(pf.showKey,pp);return}
+  if(b.dataset.mvpick){const pf=findPerf(b.dataset.mvpick);openMovePick(pf);return}
   if(b.dataset.mvfaved){const pf=findPerf(b.dataset.mvperf);openMoveEdit(pf.showKey,b.dataset.mvfaved.split('|'));return}
   if(b.dataset.mvfav){const pf=findPerf(b.dataset.mvperf);openMoveView(pf.showKey,b.dataset.mvfav.split('|'),pf);return}
   if(b.dataset.pos){const box=document.querySelector('[data-posbox="'+CSS.escape(b.dataset.pos)+'"]');box.hidden=!box.hidden;if(!box.hidden){openPos.add(b.dataset.pos);box.innerHTML=posHTML(findPerf(b.dataset.pos))}else openPos.delete(b.dataset.pos)}
