@@ -841,14 +841,15 @@ const RTOP={1:281,2:314,3:347,4:379,5:412,6:445,7:478};
 const STAND={A:[55,497,132,46],B:[216,466,208,34],C:[455,500,70,22],D:[62,575,102,35],E:[430,541,94,25]};
 const AREAS=[...Object.entries(STAND).map(([k,v])=>['立見'+k,'立見エリア'+k,...v]),['お立ち台','お立ち台',62,618,102,26],['救済席','救済席',566,340,46,24]];
 function stageArt(){
-  let g='<rect x="28" y="50" width="584" height="160" fill="var(--pk3)"/>'
+  // 公式の座席表と同じく、ステージを左右の花道までひと続きの形にする
+  let g='<path d="M28 50 H612 V334 Q612 342 604 342 H556 Q548 342 548 334 V262 Q548 236 522 236 H118 Q92 236 92 262 V362 Q92 370 84 370 H36 Q28 370 28 362 Z" fill="var(--pk3)" stroke="var(--pink)" stroke-opacity=".35" stroke-width="1.5"/>'
    +'<rect x="28" y="50" width="64" height="148" fill="var(--ink)"/><rect x="548" y="50" width="64" height="148" fill="var(--ink)"/>'
    +'<text x="60" y="118" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">下手</text><text x="60" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">袖</text>'
    +'<text x="580" y="118" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">上手</text><text x="580" y="135" font-size="13" font-weight="700" text-anchor="middle" fill="var(--bg)">袖</text>'
    +'<rect x="100" y="52" width="440" height="4" fill="var(--sky)"/><rect x="40" y="198" width="40" height="3" fill="var(--sky)"/><rect x="560" y="198" width="40" height="3" fill="var(--sky)"/>'
    +'<rect x="120" y="76" width="400" height="122" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="120" y1="116" x2="520" y2="116" stroke="var(--ink)" stroke-width="1.2"/><line x1="220" y1="76" x2="220" y2="198" stroke="var(--ink)" stroke-width="1.2"/><line x1="420" y1="76" x2="420" y2="198" stroke="var(--ink)" stroke-width="1.2"/>'
    +'<text x="320" y="92" font-size="11" text-anchor="middle" fill="var(--pink)">せり</text><text x="320" y="152" font-size="18" font-weight="700" text-anchor="middle" fill="var(--pink)">ステージ</text>'
-   +'<path d="M28 210 L28 560 M612 210 L612 340" stroke="var(--line)" stroke-width="2" fill="none"/>';
+   +'<path d="M28 370 L28 560" stroke="var(--line)" stroke-width="2" fill="none"/>';
   const box=(x,y,t)=>'<rect x="'+x+'" y="'+y+'" width="16" height="16" fill="var(--ink)"/><text x="'+(x+8)+'" y="'+(y+12)+'" font-size="10" font-weight="700" text-anchor="middle" fill="var(--bg)">'+t+'</text>';
   [7,6,5,4,3,2,1,0,1,2,3,4,5,6,7].forEach((n,i)=>{g+=box(102+30*i,58,n)+box(102+30*i,216,n)});
   [[8,85,242],[9,57,257],[10,57,286],[11,57,315],[12,49,345],[8,538,242],[9,568,257],[10,568,286],[11,579,314]].forEach(([n,x,y])=>g+=box(x,y,n));
@@ -1293,7 +1294,7 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
   if(months.size||fixed)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
 // ホーム画面のアプリは開き直しても読み込み直さないので、新しい版が出ていたら自動で更新する
-const APP_VER='20261209215943';
+const APP_VER='20261209220851';
 async function checkUpdate(){try{const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER\s*=\s*'(\d+)'/);
   if(m&&m[1]!==APP_VER&&m[1]!=='__APP_VER__'){if(!$('#sheet').classList.contains('on')&&!document.activeElement.matches('input,textarea,select'))location.reload();else{const b=$('#updBar');if(b)b.hidden=false}}}catch(e){}}
 syncRemote();checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncRemote();checkUpdate()}});
