@@ -182,6 +182,7 @@ ol.how{padding-left:1.3em}ol.how li{margin:4px 0}
 <div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
 <nav class="tabs"><button data-v="sched" class="on">予定</button><button data-v="app">応募</button><button data-v="rec">記録</button><button data-v="stat">統計</button></nav>
 <div class="toast" id="toast"></div>
+<button id="updBar" hidden onclick="location.reload()" style="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;min-height:48px;border:none;border-radius:14px;background:#2a1020;color:#fff;font:inherit;font-weight:700">新しい版があります。タップして更新</button>
 
 <script>
 {
@@ -542,11 +543,12 @@ function stageSVG(layers,opt){opt=opt||{};
     pts.forEach((q,i)=>{let [x,y]=mvXY(q.x);let yy=y+off;const big=q.big;const r=big?15:10;
       if(big&&opt.anim){g+='<g class="cur" data-li="'+li+'"'+(q.via?' data-via="1"':'')+' data-x="'+x+'" data-y="'+yy+'" transform="translate('+x+' '+yy+')">';
         if(Math.abs(q.x)<=7.5){const dy=216-yy;g+='<line x1="0" y1="14" x2="0" y2="'+dy+'" stroke="'+L.color+'" stroke-width="2" stroke-dasharray="4 3"/><rect x="-11" y="'+(dy-2)+'" width="22" height="20" rx="4" fill="none" stroke="'+L.color+'" stroke-width="3"/>'}
-        if(q.lab){const ly=-24-li*20;g+='<text x="0" y="'+ly+'" font-size="18" font-weight="800" fill="'+L.color+'" stroke="#fff" stroke-width="5" paint-order="stroke" text-anchor="middle">'+esc(q.lab)+'</text>'}
+        if(q.lab){const front=Math.abs(q.x)<=7.5;const ly=front?(216-yy)+44+li*26:6;const lx=front?0:(q.x<0?18:-18);g+='<text x="'+lx+'" y="'+ly+'" text-anchor="'+(front?'middle':(q.x<0?'start':'end'))+'" font-size="22" font-weight="800" fill="'+L.color+'" stroke="#fff" stroke-width="5" paint-order="stroke">'+esc(q.lab)+'</text>'}
         x=0;yy=0}
       g+=(L.square?'<rect x="'+(x-r)+'" y="'+(yy-r)+'" width="'+(2*r)+'" height="'+(2*r)+'" rx="3"':'<circle cx="'+x+'" cy="'+yy+'" r="'+r+'"')+' fill="'+L.color+'" fill-opacity="'+(q.dim?'.3':'1')+'" stroke="#fff" stroke-width="'+(big?2:0)+'"/>'
        +(q.t!=null?'<text x="'+x+'" y="'+(yy+5)+'" font-size="'+(big?15:11)+'" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">'+esc(q.t)+'</text>':'')+(big&&opt.anim?'</g>':'')});
   });
+  if(opt.banner){const on=opt.bannerOn;const w=on?220:200;g+='<g pointer-events="none"><rect x="'+(320-w/2)+'" y="79" width="'+w+'" height="'+(on?34:26)+'" rx="'+(on?17:13)+'" fill="'+(on?'#e4007f':'#fff')+'" fill-opacity="'+(on?1:.9)+'" stroke="'+(on?'none':'#e4c6d6')+'"/><text x="320" y="'+(on?103:97)+'" font-size="'+(on?22:14)+'" font-weight="800" fill="'+(on?'#fff':'#86566e')+'" text-anchor="middle">'+esc(opt.banner)+'</text></g>'}
   return '<svg viewBox="20 40 604 330" class="stage" '+(opt.id?'id="'+opt.id+'"':'')+' xmlns="http://www.w3.org/2000/svg" font-family="Zen Kaku Gothic New,sans-serif">'+g+'</svg>';
 }
 // タップした場所をステージ番号に直す（0.5刻み）
@@ -655,9 +657,9 @@ function openMoveView(k,positions,perf){
      +'<div class="mvlegend">'+positions.map((pp,i)=>'<span><i style="background:'+MVC[i%4]+';border-radius:'+(i%2?'3px':'50%')+'"></i>'+esc(who(pp))+(byPos[pp]?'<small class="mut">（'+esc(pp)+'ポジ）</small>':'')+'</span>').join('')+'</div>'
      +'<div class="mvsongs">'+songs.map((x,j)=>'<button class="chip'+(j===si?' fav':'')+'" data-vs="'+j+'">'+esc(x[0])+'</button>').join('')+'</div>'
      +'<h3 style="margin:10px 0 0;font-size:17px">'+esc(no+' '+title)+'</h3>'
-     +'<div class="mvnow"><span class="mut">'+(rows.length?(t+1)+' / '+rows.length:'—')+'</span>'+banner+'</div>'
      +'<div class="mvwhere">'+positions.map((pp,i)=>{const q=rows[t]&&rows[t][i];return '<span style="border-color:'+MVC[i%4]+'"><small>'+esc(who(pp))+'</small><b style="color:'+MVC[i%4]+'">'+(q?esc(mvLabQ(q))+(q.hana?'':'番'):'—')+'</b></span>'}).join('')+'</div>'
-     +'<div id="mvView">'+stageSVG(layers,{anim:true})+'</div>'
+     +'<div id="mvView">'+stageSVG(layers,{anim:true,banner:(cues.length?'♪ '+[...new Set(cues)].join('・'):(nc?'次は'+nc+'（あと'+(nx-t)+'つ）':'ラストまで')),bannerOn:!!cues.length})+'</div>'
+     +'<p class="mut" style="text-align:right;margin:0;font-size:12px">'+(rows.length?(t+1)+' / '+rows.length:'')+'</p>'
      +'<input type="range" id="mvT" min="0" max="'+Math.max(0,rows.length-1)+'" value="'+t+'" aria-label="曲の進み" style="width:100%;margin:6px 0">'
      +'<div class="row"><button class="btn sub" id="mvB"'+(t?'':' disabled')+'>◀ 前</button><button class="btn" id="mvF">'+(t<rows.length-1?'次 ▶':(si<songs.length-1?'次の曲 ▶':'最初から'))+'</button></div>'
      +'<div class="row" style="margin-top:8px;align-items:center"><button class="btn'+(timer?'':' sub')+'" id="mvPlay">'+(timer?'■ 止める':'▶ 自動で進める')+'</button><select id="mvSpd" aria-label="速さ" style="width:auto">'+[[3000,'ゆっくり'],[2000,'ふつう'],[1300,'はやい']].map(([v,l])=>'<option value="'+v+'"'+(v===speed?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
@@ -1290,7 +1292,11 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
   if(af){saveApps();fixed=true}
   if(months.size||fixed)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
-syncRemote();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncRemote()});
+// ホーム画面のアプリは開き直しても読み込み直さないので、新しい版が出ていたら自動で更新する
+const APP_VER='20261209215943';
+async function checkUpdate(){try{const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER\s*=\s*'(\d+)'/);
+  if(m&&m[1]!==APP_VER&&m[1]!=='__APP_VER__'){if(!$('#sheet').classList.contains('on')&&!document.activeElement.matches('input,textarea,select'))location.reload();else{const b=$('#updBar');if(b)b.hidden=false}}}catch(e){}}
+syncRemote();checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncRemote();checkUpdate()}});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 $('#pasteBtn').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t){toast('クリップボードが空です');return}$('#impText').value=t;$('#imp').open=true;toast('貼り付けました。「取り込む」を押してください')}catch(e){toast('読み取れませんでした。欄を長押しして「ペースト」してください')}};
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
