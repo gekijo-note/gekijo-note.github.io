@@ -578,8 +578,10 @@ function openMoveEdit(k,posArg,startNo){
      +'<div class="row" style="margin-top:6px">'+['サビ','2サビ','ラスサビ'].map(c=>'<button class="btn sm sub" data-cue="'+c+'"'+(st.length?'':' disabled')+'>'+c+'</button>').join('')+'</div>'
      +'<div class="row" style="margin-top:6px"><button class="btn sm sub" id="mvUndo"'+(st.length?'':' disabled')+'>1つ戻す</button><button class="btn sm sub" id="mvClear"'+(st.length?'':' disabled')+'>この曲を消す</button>'
      +(multi?'<button class="btn sm sub" id="mvCopy"'+(st.length?'':' disabled')+'>'+(copyArm?'上書きしてコピーする':'ほかの人に同じ動きをコピー')+'</button>':'')+'</div>'
-     +'<div class="row" style="margin-top:12px"><button class="btn sub" id="mvPrev"'+(i?'':' disabled')+'>前の曲</button><button class="btn" id="mvNext">'+(i<SL.length-1?'次の曲':'終わる')+'</button><button class="btn sub" id="mvDone">閉じる</button></div>');
+     +'<div class="row" style="margin-top:12px"><button class="btn sub" id="mvPrev"'+(i?'':' disabled')+'>前の曲</button><button class="btn" id="mvNext">'+(i<SL.length-1?'次の曲':'終わる')+'</button><button class="btn sub" id="mvDone">閉じる</button></div>'
+     +'<div class="row" style="margin-top:8px"><button class="btn sm sub" id="mvSee">'+(multi?'登録した動きをまとめて見る':'登録した動きを見る')+'</button></div>');
     $('#sheet').scrollTop=sy;
+    $('#mvSee').onclick=()=>{const ps=PS.filter((pp,pi)=>Object.keys(MM[pi]).length);if(!ps.length){toast('まだ登録がありません');return}saveMoves();openMoveView(k,ps,null)};
     const M=MM[a];
     const save=()=>{if(!(M[no]||[]).length)delete M[no];saveMoves();draw()};
     const add=x=>{if(!can)return;const q={x};if(via&&(M[no]||[]).length)q.via=true;(M[no]=M[no]||[]).push(q);half=false;via=false;copyArm=false;save()};
@@ -717,7 +719,7 @@ function moveListHTML(){
   return Object.keys(PRESETS).filter(k=>SETLISTS[k]).map(k=>{const sh=preset(k);const M=S.moves[k]||{};
     return '<details class="mvshow"><summary>'+esc(PRESETS[k].name)+'<span class="mut">　'+Object.keys(M).length+'ポジション登録</span></summary>'
      +(sh.positions||[]).map(pp=>{const n=Object.keys(M[pp]||{}).length,tot=mvSongs(k,pp).length;
-       return '<div class="mvrow"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-mck="'+esc(k+'|'+pp)+'" style="width:22px;height:22px">'+esc(pp)+'ポジ<small class="mut">　'+n+'/'+tot+'曲</small></label><span class="row" style="gap:6px">'+(n?'<button class="btn sm sub" data-mlv="'+esc(k+'|'+pp)+'">見る</button>':'')+'<button class="btn sm sub" data-mle="'+esc(k+'|'+pp)+'">'+(n?'続き・修正':'登録')+'</button></span></div>'}).join('')+'<div class="row" style="margin:8px 0;gap:6px"><button class="btn sm" data-mmulti="'+esc(k)+'">チェックしたポジションをまとめて登録</button><button class="btn sm sub" data-mimp="'+esc(k)+'">テキストから読み込む</button>'+(Object.keys(M).length?'<button class="btn sm sub" data-mexp="'+esc(k)+'">テキストで書き出す</button>':'')+'</div></details>'}).join('');
+       return '<div class="mvrow"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-mck="'+esc(k+'|'+pp)+'" style="width:22px;height:22px">'+esc(pp)+'ポジ<small class="mut">　'+n+'/'+tot+'曲</small></label><span class="row" style="gap:6px">'+(n?'<button class="btn sm sub" data-mlv="'+esc(k+'|'+pp)+'">見る</button>':'')+'<button class="btn sm sub" data-mle="'+esc(k+'|'+pp)+'">'+(n?'続き・修正':'登録')+'</button></span></div>'}).join('')+'<div class="row" style="margin:8px 0;gap:6px"><button class="btn sm" data-mview="'+esc(k)+'">チェックしたポジションの動きを見る</button><button class="btn sm sub" data-mmulti="'+esc(k)+'">チェックしたポジションをまとめて登録</button><button class="btn sm sub" data-mimp="'+esc(k)+'">テキストから読み込む</button>'+(Object.keys(M).length?'<button class="btn sm sub" data-mexp="'+esc(k)+'">テキストで書き出す</button>':'')+'</div></details>'}).join('');
 }
 /* ---------- 予定 ---------- */
 function allPerfs(){return Object.keys(S.sched).sort().flatMap(d=>S.sched[d])}
@@ -1195,7 +1197,8 @@ function renderStats(){
    +(()=>{const L=showCounts(R).filter(([n,c])=>c>0||PRESETS[keyOfName(n)]);const m=Math.max(1,...L.map(x=>x[1]));return '<div class="card"><h3>演目ごとの観覧回数</h3>'+L.map(([n,v])=>'<div class="bar" style="grid-template-columns:minmax(0,11em) 1fr 3em"><span>'+esc(n)+'</span><i style="width:'+(v?Math.max(2,v/m*100):0)+'%"></i><span>'+v+'回</span></div>').join('')+'</div>'})()
    +'<div class="card"><h3>演目別の当選率</h3>'+(Object.keys(per).length?'<table class="t"><tr><th>演目</th><th class="n">観覧</th><th class="n">当選率</th></tr>'+Object.entries(per).map(([k,v])=>'<tr><td>'+esc(shows()[k]?.name||'不明')+'</td><td class="n">'+v.v+'</td><td class="n">'+(v.w+v.l?Math.round(v.w/(v.w+v.l)*100)+'%':'—')+'</td></tr>').join('')+'</table>':'<p class="mut">データがまだありません。</p>')+'</div>';
   $('#mvImpTop').onclick=()=>openMoveImport(null);
-  $('#mvList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mimp){openMoveImport(b.dataset.mimp);return}
+  $('#mvList').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.mview){const k=b.dataset.mview;const ps=[...document.querySelectorAll('[data-mck]:checked')].map(c=>c.dataset.mck.split('|')).filter(x=>x[0]===k).map(x=>x[1]).filter(pp=>Object.keys((S.moves[k]||{})[pp]||{}).length);if(!ps.length){toast('登録済みのポジションにチェックを付けてください');return}openMoveView(k,ps,null);return}if(b.dataset.mimp){openMoveImport(b.dataset.mimp);return}
     if(b.dataset.mexp){const k=b.dataset.mexp;const ck=[...document.querySelectorAll('[data-mck]:checked')].map(c=>c.dataset.mck.split('|')).filter(x=>x[0]===k).map(x=>x[1]);openMoveText(k,ck.length?ck:Object.keys(S.moves[k]||{}));return}if(b.dataset.mmulti){const k=b.dataset.mmulti;const ps=[...document.querySelectorAll('[data-mck]:checked')].map(c=>c.dataset.mck.split('|')).filter(x=>x[0]===k).map(x=>x[1]);if(!ps.length){toast('ポジションにチェックを付けてください');return}openMoveEdit(k,ps);return}if(b.dataset.mle){const [k,pp]=b.dataset.mle.split('|');openMoveEdit(k,pp)}if(b.dataset.mlv){const [k,pp]=b.dataset.mlv.split('|');openMoveView(k,[pp],null)}};
   $('#statSeats').onclick=e=>{const g=e.target.closest('[data-seat]');if(g)openSeatNote(g.dataset.seat)};
   document.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>openSeatNote(b.dataset.sn));
