@@ -535,7 +535,7 @@ function stageSVG(layers,opt){opt=opt||{};
   (layers||[]).forEach((L,li)=>{const pts=L.pts||[];const off=(li-(layers.length-1)/2)*9;
     if(L.path&&pts.length>1){let d='';pts.forEach((q,i)=>{const [x,y]=mvXY(q.x);d+=(i?'L':'M')+x.toFixed(1)+' '+(y+off).toFixed(1)});g+='<path d="'+d+'" fill="none" stroke="'+L.color+'" stroke-width="2.5" stroke-opacity="'+(L.faint?'.25':'.6')+'" stroke-linejoin="round"/>'}
     pts.forEach((q,i)=>{let [x,y]=mvXY(q.x);let yy=y+off;const big=q.big;const r=big?15:10;
-      if(big&&opt.anim){g+='<g class="cur" data-li="'+li+'" data-x="'+x+'" data-y="'+yy+'" transform="translate('+x+' '+yy+')">';x=0;yy=0}
+      if(big&&opt.anim){g+='<g class="cur" data-li="'+li+'"'+(q.via?' data-via="1"':'')+' data-x="'+x+'" data-y="'+yy+'" transform="translate('+x+' '+yy+')">';x=0;yy=0}
       g+=(L.square?'<rect x="'+(x-r)+'" y="'+(yy-r)+'" width="'+(2*r)+'" height="'+(2*r)+'" rx="3"':'<circle cx="'+x+'" cy="'+yy+'" r="'+r+'"')+' fill="'+L.color+'" fill-opacity="'+(q.dim?'.3':'1')+'" stroke="#fff" stroke-width="'+(big?2:0)+'"/>'
        +(q.t!=null?'<text x="'+x+'" y="'+(yy+5)+'" font-size="'+(big?15:11)+'" font-weight="700" fill="#fff" text-anchor="middle" pointer-events="none">'+esc(q.t)+'</text>':'')+(big&&opt.anim?'</g>':'')});
   });
@@ -611,14 +611,15 @@ function openMoveView(k,positions,perf){
   const byPos={};if(perf){const r=solve(perf.members.map(canon),shows()[k]);if(r)for(const m of r.known){const a=[...r.poss[m]];if(a.length===1&&a[0])byPos[a[0]]=m}}
   const songs=(SETLISTS[k]||[]).filter(x=>positions.some(pp=>((S.moves[k]||{})[pp]||{})[x[0]]));
   if(!songs.length){toast('立ち位置メモがありません');return}
-  let si=0,t=0,timer=null,speed=1200,last={},raf=0;
+  let si=0,t=0,timer=null,speed=2000,last={},raf=0;
   // 前の位置から今の位置へ、なめらかに動かす
   const animate=dur=>{cancelAnimationFrame(raf);const gs=[...document.querySelectorAll('#mvView g.cur')];const from={},to={};
     gs.forEach(g=>{const li=g.dataset.li;to[li]=[+g.dataset.x,+g.dataset.y];from[li]=last[li]||to[li]});
     last=Object.assign({},last,to);if(!gs.length)return;const t0=performance.now();
-    const f=now=>{const p=Math.min(1,(now-t0)/dur);const e=timer?p:1-Math.pow(1-p,3);
-      gs.forEach(g=>{const li=g.dataset.li;const [x0,y0]=from[li],[x1,y1]=to[li];g.setAttribute('transform','translate('+(x0+(x1-x0)*e).toFixed(1)+' '+(y0+(y1-y0)*e).toFixed(1)+')')});
-      if(p<1)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};
+    const ease=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    const f=now=>{let done=true;
+      gs.forEach(g=>{const d=timer?(g.dataset.via?dur:Math.min(700,dur*0.4)):dur;const p=Math.min(1,(now-t0)/d);if(p<1)done=false;const e=timer?(g.dataset.via?p:ease(p)):1-Math.pow(1-p,3);const li=g.dataset.li;const [x0,y0]=from[li],[x1,y1]=to[li];g.setAttribute('transform','translate('+(x0+(x1-x0)*e).toFixed(1)+' '+(y0+(y1-y0)*e).toFixed(1)+')')});
+      if(!done)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};
   const stop=()=>{if(timer){clearInterval(timer);timer=null}};
   const step=()=>{const lists=positions.map(pp=>(((S.moves[k]||{})[pp]||{})[songs[si][0]])||[]);const n=mvAlign(lists).length;
     if(t<n-1)t++;else if(si<songs.length-1){goSong(si+1)}else{stop()}draw()};
@@ -627,7 +628,7 @@ function openMoveView(k,positions,perf){
   const draw=()=>{const [no,title]=songs[si];const lists=positions.map(pp=>(((S.moves[k]||{})[pp]||{})[no])||[]);const rows=mvAlign(lists);t=Math.min(t,Math.max(0,rows.length-1));
     const who=pp=>byPos[pp]?byPos[pp]:pp+'ポジ';
     const layers=positions.map((pp,i)=>{const seq=[];for(let r=0;r<=t;r++){const q=rows[r]&&rows[r][i];if(q&&seq[seq.length-1]!==q)seq.push(q)}
-      return {color:MVC[i%4],square:i%2===1,path:true,pts:seq.map((q,j)=>({x:q.x,t:j===seq.length-1?(lists[i].indexOf(q)+1):null,big:j===seq.length-1,dim:j!==seq.length-1}))}});
+      return {color:MVC[i%4],square:i%2===1,path:true,pts:seq.map((q,j)=>({x:q.x,via:q.via,t:j===seq.length-1?(lists[i].indexOf(q)+1):null,big:j===seq.length-1,dim:j!==seq.length-1}))}});
     const cues=rows[t]?rows[t].filter(Boolean).map(q=>q.cue).filter(Boolean):[];
     const sy=$('#sheet').classList.contains('on')?$('#sheet').scrollTop:0;
     sheet('<div class="mvhead"><h2 style="font-size:20px;margin:0">'+esc(shows()[k].name)+'</h2><button class="xbtn" id="mvX" aria-label="閉じる">×</button></div>'
@@ -638,7 +639,7 @@ function openMoveView(k,positions,perf){
      +'<div id="mvView">'+stageSVG(layers,{anim:true})+'</div>'
      +'<input type="range" id="mvT" min="0" max="'+Math.max(0,rows.length-1)+'" value="'+t+'" aria-label="曲の進み" style="width:100%;margin:6px 0">'
      +'<div class="row"><button class="btn sub" id="mvB"'+(t?'':' disabled')+'>◀ 前</button><button class="btn" id="mvF">'+(t<rows.length-1?'次 ▶':(si<songs.length-1?'次の曲 ▶':'最初から'))+'</button></div>'
-     +'<div class="row" style="margin-top:8px;align-items:center"><button class="btn'+(timer?'':' sub')+'" id="mvPlay">'+(timer?'■ 止める':'▶ 自動で進める')+'</button><select id="mvSpd" aria-label="速さ" style="width:auto">'+[[2000,'ゆっくり'],[1200,'ふつう'],[700,'はやい']].map(([v,l])=>'<option value="'+v+'"'+(v===speed?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
+     +'<div class="row" style="margin-top:8px;align-items:center"><button class="btn'+(timer?'':' sub')+'" id="mvPlay">'+(timer?'■ 止める':'▶ 自動で進める')+'</button><select id="mvSpd" aria-label="速さ" style="width:auto">'+[[3000,'ゆっくり'],[2000,'ふつう'],[1300,'はやい']].map(([v,l])=>'<option value="'+v+'"'+(v===speed?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
      +'<p class="mut" style="font-size:12px;margin:4px 0 0">自動で進めると、曲の最後まで行ったら次の曲へ続きます。</p>'
      +'<div class="row" style="margin-top:10px"><button class="btn sm sub" id="mvEd">'+(positions.length>1?'まとめて編集':esc(positions[0])+'ポジを編集')+'</button><button class="btn sm sub" id="mvTxt">テキストで書き出す</button><button class="btn sm sub" id="mvClose">閉じる</button></div>');
     $('#sheet').scrollTop=sy;
