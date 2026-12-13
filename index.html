@@ -49,7 +49,7 @@ main{max-width:760px;margin:0 auto;padding:16px max(4vw,12px)}
 .pick h4{margin:10px 0 2px;font-size:13px;color:var(--mut)}.pick .chip{min-height:40px;padding:2px 12px}
 .chip.tag{background:transparent;border-color:var(--pink);color:var(--pink);font-weight:700}
 button.chip{cursor:pointer;min-height:36px}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.tabs button{min-height:60px;border:0;background:none;font-weight:700;font-size:15px;padding:0;color:var(--mut);cursor:pointer}
 nav.tabs button.on{color:var(--pink);box-shadow:inset 0 3px 0 var(--pink)}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;display:none;max-width:90vw}
@@ -161,6 +161,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 .bar span:last-child{text-align:right}
 table.t{border-collapse:collapse;width:100%;font-size:14px}table.t td,table.t th{padding:6px;border-bottom:1px solid var(--line);text-align:left}table.t .n{text-align:right;white-space:nowrap}
 </style>
+<section class="view" id="v-talk"><div class="row" style="justify-content:space-between;margin:4px 0 8px"><h2 style="margin:0">お話し会</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショから<input type="file" id="talkFile" accept="image/*" multiple hidden></label><button class="btn" id="newTalk">追加</button></div></div><div id="talkBody"></div></section>
 <section class="view" id="v-stat"><div class="card"><h3>まとめ画像</h3><p class="mut">統計を1枚の画像にまとめて、保存やSNSへの投稿ができます。</p><div class="row"><select id="shYear" style="width:auto"></select><button class="btn" id="shBtn">画像を作る</button><button class="btn sub" id="shSave" hidden>保存・共有</button></div><div id="shPrev" style="margin-top:10px"></div></div><div id="statBody"></div>
   <div class="card"><h3>データのバックアップ</h3>
     <p class="mut">記録はこの端末のブラウザに保存されています。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておいてください。</p>
@@ -180,8 +181,16 @@ ol.how{padding-left:1.3em}ol.how li{margin:4px 0}
 </main>
 
 <div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
-<nav class="tabs"><button data-v="sched" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>予定</button><button data-v="app"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 0 2-2h12a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H6a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>応募</button><button data-v="rec"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h6"/></svg>記録</button><button data-v="stat"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>統計</button></nav>
+<nav class="tabs"><button data-v="sched" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>予定</button><button data-v="app"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 0 2-2h12a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H6a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>応募</button><button data-v="rec"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h6"/></svg>記録</button><button data-v="talk"><svg viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-8l-4.5 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z"/><path d="M8 10.5h8"/></svg>お話し会</button><button data-v="stat"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>統計</button></nav>
 <style id="theme2">
+.talk .d{font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px}.talk .d small{color:var(--mut);font-weight:500}
+.tkm{padding:8px 0;border-top:1px solid var(--line)}.tkm b{display:block;font-size:15px;margin-bottom:6px}.tkm b.favn{color:var(--pink)}
+.tkp{position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:48px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:700;font-size:14px;color:var(--ink)}
+.tkp span{font-size:13px;font-weight:600;color:var(--pink)}.tkp small{font-size:11px;font-weight:500;color:var(--mut)}.tkp.st-落選{opacity:.55}.tkp.st-落選 span,.tkp.st-抽選中 span{color:var(--mut)}
+.tkp i{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--sky)}
+.tkr{border-top:1px solid var(--line)}.tkr summary{min-height:48px;display:flex;align-items:center;cursor:pointer;flex-wrap:wrap}.tkn{padding:6px 0 8px;border-top:1px dashed var(--line)}.tkn p{margin:2px 0;white-space:pre-wrap;font-size:14px}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
 /* すっきりシンプル：白とグレーを基本に、ピンクは要所だけ */
 :root{--bg:light-dark(#f5f5f7,#0f0f12);--card:light-dark(#ffffff,#1b1b20);--ink:light-dark(#1d1d1f,#f2f2f5);--mut:light-dark(#6e6e76,#a1a1aa);
   --pink:#e4007f;--pk2:light-dark(#efeff2,#2a2a31);--pk3:light-dark(#f3f3f6,#24242a);--line:light-dark(#e6e6ea,#2e2e35);--stage:light-dark(#fdeef3,#3a1a2b);
@@ -352,7 +361,7 @@ const ROSTER=[
  ['22期研究生',['大西ゆな','長谷川百々花','前田衣澄','山内利乃明']]];
 const isAll=ms=>(ms||[]).some(m=>/全メンバー|全員/.test(m));
 const TAGS=['初日','千秋楽','卒業','女性限定','周年','特別','お披露目','昇格','復帰'];
-const S={meta:{favs:[],mode:'any',past:false},shows:null,apps:{},sched:{},recs:{},moves:{}};
+const S={meta:{favs:[],mode:'any',past:false},shows:null,apps:{},sched:{},recs:{},moves:{},talks:{}};
 let col=null;const assets=true,downloads=true;
 function saveFile(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 /* 写真はIndexedDBに保存 */
@@ -388,13 +397,14 @@ function migrate(){
 }
 function ingestAll(pairs){
   CANON=null;
-  S.sched={};S.recs={};S.apps={};S.moves={};S.shows=null;S.meta={favs:[],mode:'any',past:false};
+  S.sched={};S.recs={};S.apps={};S.moves={};S.talks={};S.shows=null;S.meta={favs:[],mode:'any',past:false};
   for(let [id,d] of pairs){
     try{d=JSON.parse(JSON.stringify(d||{}))}catch(e){continue}
     if(id==='meta')Object.assign(S.meta,d);
     else if(id==='shows'){S.shows=d.list||null;if(S.shows)for(const k in PRESETS)delete S.shows[k]}
     else if(id==='apps'){S.apps=d.map||{};for(const k in S.apps)if(S.apps[k]&&(S.apps[k].event||S.apps[k].status==='期限切れ'))delete S.apps[k]}   // ライブ・イベントと支払期限切れは扱わない
     else if(id==='moves')S.moves=d.map||{};
+    else if(id==='talks')S.talks=d.map||{};
     else if(id.startsWith('sch-'))Object.assign(S.sched,d.days||{});
     else if(id.startsWith('rec-'))S.recs[id]=d;
   }
@@ -801,6 +811,77 @@ function moveListHTML(){
      +(sh.positions||[]).map(pp=>{const n=Object.keys(M[pp]||{}).length,tot=mvSongs(k,pp).length;
        return '<div class="mvrow"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-mck="'+esc(k+'|'+pp)+'" style="width:22px;height:22px">'+esc(pp)+'ポジ<small class="mut">　'+n+'/'+tot+'曲</small></label><span class="row" style="gap:6px">'+(n?'<button class="btn sm sub" data-mlv="'+esc(k+'|'+pp)+'">見る</button>':'')+'<button class="btn sm sub" data-mle="'+esc(k+'|'+pp)+'">'+(n?'続き・修正':'登録')+'</button></span></div>'}).join('')+'<div class="row" style="margin:8px 0;gap:6px"><button class="btn sm" data-mview="'+esc(k)+'">チェックしたポジションの動きを見る</button><button class="btn sm sub" data-mmulti="'+esc(k)+'">チェックしたポジションをまとめて登録</button><button class="btn sm sub" data-mimp="'+esc(k)+'">テキストから読み込む</button>'+(Object.keys(M).length?'<button class="btn sm sub" data-mexp="'+esc(k)+'">テキストで書き出す</button>':'')+'</div></details>'}).join('');
 }
+/* ---------- お話し会（オンライン・会場） ---------- */
+const saveTalks=()=>persist('talks',{map:S.talks});
+const talkKind=k=>k==='venue'?'会場':'オンライン';
+let talkPast=false;
+// オフィシャルショップの「応募詳細」のスクショを読む
+function parseTalkText(raw){
+  const lines=String(raw).normalize('NFKC').split(/\r?\n/).map(l=>l.replace(/(?<=[^\x00-\x7f])\s+|\s+(?=[^\x00-\x7f])/g,'').trim()).filter(Boolean);
+  const all=lines.join('\n');
+  const ev=(()=>{const i=lines.findIndex(l=>/イベント名/.test(l));if(i<0)return '';const rest=lines[i].replace(/^.*イベント名[:：]?/,'');return (rest||lines[i+1]||'').replace(/^[【\[][^】\]]*[】\]]/,'').replace(/[`']/g,'「').trim()})();
+  const appNo=(all.match(/申込番号[:：]?\s*([\d-]{6,})/)||[])[1]||'';
+  const drawn=/抽選済/.test(all),lost=/抽選結果[:：]?落選/.test(all);
+  const items=[];
+  lines.forEach((l,i)=>{const m=l.match(/^[【\[(]?(\d{1,2})月(\d{1,2})日(.*?)[】\]]+(.+?)第(\d+)部(?:[【\[](.*))?$/);if(!m)return;
+    const nx=(lines[i+1]||'')+(lines[i+2]||'');const ap=+((nx.match(/申込数[:：]?(\d+)/)||[])[1]||0),wn=(nx.match(/当選数[:：]?(\d+)/)||[])[1];
+    const kindTxt=m[3];const perk=(m[6]||'').replace(/[】\]]+$/,'').replace(/l$/,'').trim();
+    const status=wn!=null?(+wn>0?'当選':'落選'):(lost?'落選':drawn?'当選':'抽選中');
+    items.push({mo:+m[1],da:+m[2],kind:/握手|対面|会場|リアル/.test(kindTxt)&&!/オンライン/.test(kindTxt)?'venue':'online',title:kindTxt,member:canon(m[4].replace(/\s/g,'')),part:+m[5],perk,applied:ap,won:wn!=null?+wn:(status==='当選'?ap:0),status})});
+  return {event:ev,appNo,items}}
+async function readTalkShots(files){const out=[];let i=0;
+  for(const f of files){i++;const t=await ocrImage(f,'読み取り中 '+i+'/'+files.length);const r=parseTalkText(t);
+    r.items.forEach(x=>out.push({...x,event:r.event,appNo:r.appNo,date:guessYear(x.mo)+'-'+String(x.mo).padStart(2,'0')+'-'+String(x.da).padStart(2,'0')}))}
+  $('#st').textContent='この端末に保存';return out}
+const findTalk=e=>Object.values(S.talks).find(t=>t.date===e.date&&t.member===e.member&&t.part===e.part&&t.kind===e.kind&&(t.perk||'')===(e.perk||''));
+function reviewTalks(list){
+  if(!list.length){toast('お話し会の申し込みを読み取れませんでした');return}
+  sheet('<div class="mvhead"><h2 style="margin:0">読み取ったお話し会</h2><button class="xbtn" id="tkX" aria-label="閉じる">×</button></div><p class="mut">'+list.length+'件を読み取りました。確認して保存してください。金額は記録しません。</p>'
+   +list.map((e,i)=>{const ex=findTalk(e);const d=dLabel(e.date);return '<div class="card" style="padding:12px"><label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-tk="'+i+'" checked style="width:22px;height:22px;margin-top:2px"><span><b>'+d.md+'('+d.wd+') '+esc(talkKind(e.kind))+'　'+esc(e.member)+' 第'+e.part+'部</b><br><span class="mut">'+(e.perk?'【'+esc(e.perk)+'】 ':'')+'申込'+e.applied+'枚・'+(e.status==='抽選中'?'抽選中':'当選'+e.won+'枚')+(ex?'・登録済み（更新）':'・新しく追加')+'</span></span></label></div>'}).join('')
+   +'<div class="row" style="margin-top:10px"><button class="btn" id="tkSave">チェックしたものを保存</button><button class="btn sub" id="tkC">閉じる</button></div>');
+  $('#tkX').onclick=closeSheet;$('#tkC').onclick=closeSheet;
+  $('#tkSave').onclick=()=>{let c=0;list.forEach((e,i)=>{if(!$('[data-tk="'+i+'"]').checked)return;const ex=findTalk(e);const id=ex?ex.id:'t-'+Date.now().toString(36)+i;
+    S.talks[id]={...(ex||{}),id,date:e.date,kind:e.kind,member:e.member,part:e.part,perk:e.perk,applied:e.applied,won:e.won,status:e.status,event:e.event,appNo:e.appNo};c++});
+    saveTalks();closeSheet();render();toast(c+'件を保存しました')};
+}
+function openTalk(id){const isNew=!id;const t=isNew?{id:'t-'+Date.now().toString(36),date:today(),kind:'online',member:'',part:1,perk:'',applied:1,won:1,status:'当選'}:{...S.talks[id]};
+  sheet('<div class="mvhead"><h2 style="margin:0">'+(isNew?'お話し会を追加':esc(t.member)+' 第'+t.part+'部')+'</h2><button class="xbtn" id="toX" aria-label="閉じる">×</button></div>'
+   +'<div class="row"><div class="f" style="flex:1 1 140px"><label for="toDate">日付</label><input type="date" id="toDate" value="'+esc(t.date)+'"></div><div class="f" style="flex:1 1 120px"><label for="toKind">形式</label><select id="toKind"><option value="online"'+(t.kind==='online'?' selected':'')+'>オンライン</option><option value="venue"'+(t.kind==='venue'?' selected':'')+'>会場</option></select></div></div>'
+   +'<div class="row"><div class="f" style="flex:2 1 160px"><label for="toMem">メンバー</label><input id="toMem" list="toMemL" value="'+esc(t.member)+'"><datalist id="toMemL">'+allMembers().map(m=>'<option value="'+esc(m)+'">').join('')+'</datalist></div><div class="f" style="flex:1 1 80px"><label for="toPart">部</label><input type="number" id="toPart" min="1" value="'+t.part+'"></div></div>'
+   +'<div class="row"><div class="f" style="flex:1 1 100px"><label for="toAp">申込枚数</label><input type="number" id="toAp" min="0" value="'+t.applied+'"></div><div class="f" style="flex:1 1 100px"><label for="toWon">当選枚数</label><input type="number" id="toWon" min="0" value="'+t.won+'"></div><div class="f" style="flex:1 1 120px"><label for="toSt">結果</label><select id="toSt">'+['当選','落選','抽選中'].map(o=>'<option'+(o===t.status?' selected':'')+'>'+o+'</option>').join('')+'</select></div></div>'
+   +'<div class="f"><label for="toPerk">特典・メモ（サインAなど）</label><input id="toPerk" value="'+esc(t.perk||'')+'"></div>'
+   +'<div class="f"><label for="toPre">話すことメモ（事前に）</label><textarea id="toPre" rows="4" placeholder="話したいことを書いておきましょう">'+esc(t.pre||'')+'</textarea></div>'
+   +'<div class="f"><label for="toNote">話した内容</label><textarea id="toNote" rows="4">'+esc(t.note||'')+'</textarea></div>'
+   +'<div class="f"><label for="toRe">相手の反応・印象</label><textarea id="toRe" rows="3">'+esc(t.reaction||'')+'</textarea></div>'
+   +'<div class="row"><button class="btn" id="toSave">保存</button>'+(isNew?'':'<button class="btn sub" id="toDel">削除</button>')+'<button class="btn sub" id="toC">閉じる</button></div>');
+  $('#toX').onclick=closeSheet;$('#toC').onclick=closeSheet;
+  $('#toSave').onclick=()=>{const mem=canon($('#toMem').value.trim());if(!mem){toast('メンバーを入れてください');return}
+    S.talks[t.id]={...t,date:$('#toDate').value,kind:$('#toKind').value,member:mem,part:+$('#toPart').value||1,applied:+$('#toAp').value||0,won:+$('#toWon').value||0,status:$('#toSt').value,perk:$('#toPerk').value.trim(),pre:$('#toPre').value,note:$('#toNote').value,reaction:$('#toRe').value};
+    saveTalks();closeSheet();render();toast('保存しました')};
+  if($('#toDel'))$('#toDel').onclick=()=>{if($('#toDel').dataset.arm){delete S.talks[t.id];saveTalks();closeSheet();render();toast('削除しました')}else{$('#toDel').dataset.arm=1;$('#toDel').textContent='もう一度押すと削除'}};
+}
+function talkStats(){const L=Object.values(S.talks);const ap=L.reduce((a,t)=>a+(t.status==='抽選中'?0:t.applied||0),0),wn=L.reduce((a,t)=>a+(t.status==='当選'?t.won||0:0),0);
+  const done=L.filter(t=>t.status==='当選'&&t.date<=today());const by={};
+  done.forEach(t=>{const b=by[t.member]=by[t.member]||{n:0,days:new Set(),last:'',notes:[]};b.n+=t.won||0;b.days.add(t.date);if(t.date>b.last)b.last=t.date;if(t.note||t.reaction)b.notes.push(t)});
+  return {ap,wn,done,by}}
+function renderTalks(){const L=Object.values(S.talks);const T=today();const st=talkStats();
+  const up=L.filter(t=>talkPast?t.date<T:t.date>=T).sort((a,b)=>talkPast?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
+  const byDay={};up.forEach(t=>{const k=t.date+'|'+t.kind;(byDay[k]=byDay[k]||[]).push(t)});
+  const upWon=L.filter(t=>t.date>=T&&t.status==='当選').reduce((a,t)=>a+(t.won||0),0);
+  let h='<div class="kpi"><div><b>'+upWon+'枚</b>これからの当選枚数</div><div><b>'+(st.ap?Math.round(st.wn/st.ap*100)+'%':'—')+'</b>当選率（枚数・'+st.wn+'/'+st.ap+'）</div></div>'
+   +'<div class="row" style="margin:12px 0 4px"><div class="seg"><button data-tkp="0"'+(talkPast?'':' class="on"')+'>これから</button><button data-tkp="1"'+(talkPast?' class="on"':'')+'>過去</button></div></div>';
+  if(!up.length)h+='<p class="mut">'+(talkPast?'過去のお話し会はまだありません。':'これからのお話し会はありません。「スクショから」でオフィシャルショップの応募詳細を読み込めます。')+'</p>';
+  for(const [k,ts] of Object.entries(byDay)){const [date,kind]=k.split('|');const d=dLabel(date);const mem={};ts.forEach(t=>(mem[t.member]=mem[t.member]||[]).push(t));
+    h+='<article class="card talk"><div class="d">'+d.md+' <small>('+d.wd+')</small><span class="chip tag" style="margin-left:6px">'+talkKind(kind)+'</span></div>'+(ts[0].event?'<p class="mut" style="margin:2px 0 6px;font-size:12px">'+esc(ts[0].event)+'</p>':'')
+     +Object.entries(mem).map(([m,a])=>'<div class="tkm"><b class="'+(S.meta.favs.includes(m)?'favn':'')+'">'+esc(m)+'</b><div class="row" style="gap:6px">'+a.sort((x,y)=>x.part-y.part).map(t=>'<button class="tkp st-'+t.status+'" data-tko="'+t.id+'">第'+t.part+'部 <span>'+(t.status==='当選'?t.won+'枚':t.status)+'</span>'+(t.perk?'<small>'+esc(t.perk)+'</small>':'')+((t.pre||t.note)?'<i aria-label="メモあり"></i>':'')+'</button>').join('')+'</div></div>').join('')+'</article>'}
+  // メンバーごとの振り返り
+  const ms=Object.entries(st.by).sort((a,b)=>b[1].n-a[1].n);
+  if(ms.length)h+='<div class="card"><h3>メンバーごとの振り返り</h3>'+ms.map(([m,b])=>{const d=dLabel(b.last);return '<details class="tkr"><summary><b>'+esc(m)+'</b><span class="mut">　'+b.n+'枚・'+b.days.size+'回・前回 '+d.y+'/'+d.md+'</span></summary>'
+     +(b.notes.length?b.notes.sort((x,y)=>y.date.localeCompare(x.date)).map(t=>{const d2=dLabel(t.date);return '<div class="tkn"><small class="mut">'+d2.y+'/'+d2.md+' 第'+t.part+'部</small>'+(t.note?'<p>'+esc(t.note)+'</p>':'')+(t.reaction?'<p class="mut">反応：'+esc(t.reaction)+'</p>':'')+'</div>'}).join(''):'<p class="mut">話した内容のメモはまだありません。</p>')+'</details>'}).join('')+'</div>';
+  $('#talkBody').innerHTML=h;
+  document.querySelectorAll('[data-tkp]').forEach(b=>b.onclick=()=>{talkPast=b.dataset.tkp==='1';renderTalks()});
+  document.querySelectorAll('[data-tko]').forEach(b=>b.onclick=()=>openTalk(b.dataset.tko));
+}
 /* ---------- 予定 ---------- */
 function allPerfs(){return Object.keys(S.sched).sort().flatMap(d=>S.sched[d])}
 function allMembers(){const s=new Set();allPerfs().forEach(p=>p.members.forEach(m=>s.add(m)));Object.values(shows()).forEach(x=>Object.keys(x.cap||{}).forEach(m=>s.add(m)));return [...s].sort((a,b)=>a.localeCompare(b,'ja'))}
@@ -1042,6 +1123,8 @@ function openApp(id,perfId){
   };
 }
 $('#newApp').onclick=()=>openApp(null);
+$('#newTalk').onclick=()=>openTalk(null);
+$('#talkFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;try{reviewTalks(await readTalkShots(files))}catch(err){console.error(err);$('#st').textContent='この端末に保存';toast('読み取りに失敗しました。通信状況を確認してください')}};
 
 /* ---------- 応募履歴のスクショ読み取り（ZAIKOの抽選応募履歴など） ---------- */
 // 白抜き文字のステータス札（落選・購入済み など）を見つけて白黒反転し、文字として読めるようにする
@@ -1275,6 +1358,7 @@ function renderStats(){
    +(()=>{const A=areaStats(R);return '<div class="card"><h3>エリア別の割合</h3>'+(A.tot?AREA_ORDER.map(a=>{const v=A.o[a]||0;return '<div class="bar" style="grid-template-columns:8.5em 1fr 5.5em"><span>'+a+'</span><i style="width:'+(v?Math.max(2,v/A.tot*100):0)+'%"></i><span>'+Math.round(v/A.tot*100)+'%（'+v+'）</span></div>'}).join('')+'<p class="mut">最前列（1列）：'+A.front+'回</p>':'<p class="mut">座席の記録がまだありません。</p>')+'</div>'})()
    +(()=>{const L=showCounts(R).filter(([n,c])=>c>0||PRESETS[keyOfName(n)]);const m=Math.max(1,...L.map(x=>x[1]));return '<div class="card"><h3>演目ごとの観覧回数</h3>'+L.map(([n,v])=>'<div class="bar" style="grid-template-columns:minmax(0,11em) 1fr 3em"><span>'+esc(n)+'</span><i style="width:'+(v?Math.max(2,v/m*100):0)+'%"></i><span>'+v+'回</span></div>').join('')+'</div>'})()
    +'<div class="card"><h3>演目別の当選率</h3>'+(Object.keys(per).length?'<table class="t"><tr><th>演目</th><th class="n">観覧</th><th class="n">当選率</th></tr>'+Object.entries(per).map(([k,v])=>'<tr><td>'+esc(shows()[k]?.name||'不明')+'</td><td class="n">'+v.v+'</td><td class="n">'+(v.w+v.l?Math.round(v.w/(v.w+v.l)*100)+'%':'—')+'</td></tr>').join('')+'</table>':'<p class="mut">データがまだありません。</p>')+'</div>';
+  {const ts=talkStats();const ms=Object.entries(ts.by).sort((a,b)=>b[1].n-a[1].n);if(Object.keys(S.talks).length)$('#statBody').insertAdjacentHTML('beforeend','<div class="card"><h3>お話し会</h3><div class="kpi" style="margin-top:8px"><div><b>'+ms.reduce((a,x)=>a+x[1].n,0)+'枚</b>これまでに話した枚数</div><div><b>'+(ts.ap?Math.round(ts.wn/ts.ap*100)+'%':'—')+'</b>当選率（枚数）</div></div>'+(ms.length?'<table style="width:100%;margin-top:10px;font-size:14px;border-collapse:collapse">'+ms.map(([m,b])=>'<tr><td style="padding:6px 0;border-bottom:1px solid var(--line)">'+esc(m)+'</td><td style="text-align:right;border-bottom:1px solid var(--line)">'+b.n+'枚・'+b.days.size+'回</td></tr>').join('')+'</table>':'')+'</div>')}
   $('#mvImpTop').onclick=()=>openMoveImport(null);
   $('#mvList').onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.mview){const k=b.dataset.mview;const ps=[...document.querySelectorAll('[data-mck]:checked')].map(c=>c.dataset.mck.split('|')).filter(x=>x[0]===k).map(x=>x[1]).filter(pp=>Object.keys((S.moves[k]||{})[pp]||{}).length);if(!ps.length){toast('登録済みのポジションにチェックを付けてください');return}openMoveView(k,ps,null);return}if(b.dataset.mimp){openMoveImport(b.dataset.mimp);return}
@@ -1316,7 +1400,7 @@ if(0)$('#nsAdd').onclick=()=>{const name=$('#nsName').value.trim();if(!name)retu
 
 /* ---------- 描画・タブ ---------- */
 const busy=sel=>{const a=document.activeElement;return a&&a!==document.body&&$(sel).contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='checkbox'};
-function render(){renderSched();renderApps();renderRecs();renderStats();renderShareCtl();hydrate($('#recList'))}
+function render(){renderSched();renderApps();renderRecs();renderTalks();renderStats();renderShareCtl();hydrate($('#recList'))}
 const _rd=renderData;renderData=function(force){if(force||!busy('#dataBody')){const open=[...document.querySelectorAll('#dataBody details[open]')].map(d=>d.dataset.show);_rd();open.forEach(k=>{const d=document.querySelector('#dataBody [data-show="'+CSS.escape(k)+'"]');if(d)d.open=true})}};
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));window.scrollTo(0,0);try{localStorage.setItem('akbnote:tab',b.dataset.v)}catch(e){}});
 try{const t=localStorage.getItem('akbnote:tab');if(t)document.querySelector('nav.tabs [data-v="'+t+'"]')?.click()}catch(e){}
@@ -1350,7 +1434,7 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
   if(months.size||fixed)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
 // ホーム画面のアプリは開き直しても読み込み直さないので、新しい版が出ていたら自動で更新する
-const APP_VER='20261213153745';
+const APP_VER='20261213154828';
 async function checkUpdate(){try{const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER\s*=\s*'(\d+)'/);
   if(m&&m[1]!==APP_VER&&m[1]!=='__APP_VER__'){if(!$('#sheet').classList.contains('on')&&!document.activeElement.matches('input,textarea,select'))location.reload();else{const b=$('#updBar');if(b)b.hidden=false}}}catch(e){}}
 syncRemote();checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncRemote();checkUpdate()}});
