@@ -161,7 +161,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 .bar span:last-child{text-align:right}
 table.t{border-collapse:collapse;width:100%;font-size:14px}table.t td,table.t th{padding:6px;border-bottom:1px solid var(--line);text-align:left}table.t .n{text-align:right;white-space:nowrap}
 </style>
-<section class="view" id="v-talk"><div class="row" style="justify-content:space-between;margin:4px 0 8px"><h2 style="margin:0">お話し会</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショから<input type="file" id="talkFile" accept="image/*" multiple hidden></label><button class="btn" id="newTalk">追加</button></div></div><div id="talkBody"></div></section>
+<section class="view" id="v-talk"><div class="row" style="justify-content:space-between;margin:4px 0 8px"><h2 style="margin:0">お話し会</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショ・動画<input type="file" id="talkFile" accept="image/*,video/*" multiple hidden></label><button class="btn" id="newTalk">追加</button></div></div><div id="talkBody"></div></section>
 <section class="view" id="v-stat"><div class="card"><h3>まとめ画像</h3><p class="mut">統計を1枚の画像にまとめて、保存やSNSへの投稿ができます。</p><div class="row"><select id="shYear" style="width:auto"></select><button class="btn" id="shBtn">画像を作る</button><button class="btn sub" id="shSave" hidden>保存・共有</button></div><div id="shPrev" style="margin-top:10px"></div></div><div id="statBody"></div>
   <div class="card"><h3>データのバックアップ</h3>
     <p class="mut">記録はこの端末のブラウザに保存されています。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておいてください。</p>
@@ -829,19 +829,60 @@ function parseTalkText(raw){
     const status=wn!=null?(+wn>0?'当選':'落選'):(lost?'落選':drawn?'当選':'抽選中');
     items.push({mo:+m[1],da:+m[2],kind:/握手|対面|会場|リアル/.test(kindTxt)&&!/オンライン/.test(kindTxt)?'venue':'online',title:kindTxt,member:canon(m[4].replace(/\s/g,'')),part:+m[5],perk,applied:ap,won:wn!=null?+wn:(status==='当選'?ap:0),status})});
   return {event:ev,appNo,items}}
+// 電子チケット一覧（握手会・写真会など）の画面の文字から、チケットを取り出す
+function parseTicketText(raw){
+  const lines=String(raw).normalize('NFKC').split(/\r?\n/).map(l=>l.replace(/(?<=[^\x00-\x7f])\s+|\s+(?=[^\x00-\x7f])/g,'').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const KW=/握手会|写真会|お話し会|サイン会|撮影会|ハイタッチ/;const out=[];
+  lines.forEach((l,i)=>{const m=l.match(/(20\d\d)-(\d{1,2})-(\d{1,2})\s*(\d+)部\s*(\d{1,2}:?\d{2})?[^\d]*?(\d+)枚/);if(!m)return;
+    let j=i-1;while(j>=0&&!KW.test(lines[j])&&i-j<9){if(/(20\d\d)-\d{1,2}-\d{1,2}/.test(lines[j])){j=-1;break}j--}
+    if(j<0||!KW.test(lines[j]))return;
+    let ev=lines[j];for(let k=j+1;k<i&&!/当選|抽選|推し増し/.test(lines[k]);k++)ev+=lines[k];
+    const mem=(lines[j-1]||'').replace(/抽選する|利用済み|シリアルコード.*$/g,'').trim();
+    if(!mem||/当選|抽選|枚|利用|^[-\s・.]*$/.test(mem)||mem.length>14)return;
+    const tm=ev.match(/^(.*?)[(（](.*?)[)）]?$/);
+    out.push({date:m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'),part:+m[4],time:m[5]||'',won:+m[6],member:mem,type:(tm?tm[1]:ev).trim(),detail:(tm?tm[2]:'').trim().replace(/展示(?:ホ.?ル)?[\d?]*/,'展示ホール').replace(/ピッグ/g,'ビッグ').replace(/サイ[pP2]$|サイ$/,'サイン')})});
+  return out}
+
+// 名前として正しそうか（メンバー表・OG・これまでの出演者にあるか、「◯期」「全員」を含むか）
+const knownName=n=>/期|全員/.test(n)||ROSTER.some(g=>g[1].includes(n))||OG.includes(n)||allMembers().includes(n);
+// 画面録画（電子チケット一覧をスクロールした動画）から、少しずつずらした場面を取り出して読む
+async function readTicketVideo(file,onp){
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(file);
+  await new Promise((ok,ng)=>{v.onloadeddata=ok;v.onerror=()=>ng(new Error('video'));v.load()});
+  const VW=v.videoWidth,VH=v.videoHeight,dur=v.duration;const sy=VH*0.27,sh=VH*0.56;
+  const W=700,H=Math.round(sh*W/VW);const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});
+  const sw=175,shh=Math.round(H/4);const sc=document.createElement('canvas');sc.width=sw;sc.height=shh;const sx=sc.getContext('2d',{willReadFrequently:true});
+  const prof=()=>{sx.drawImage(v,0,sy,VW,sh,0,0,sw,shh);const d=sx.getImageData(0,0,sw,shh).data;const p=new Float32Array(shh);for(let y=0;y<shh;y++){let a=0;for(let x=0;x<sw;x++){const i=(y*sw+x)*4;a+=d[i]+d[i+1]+d[i+2]}p[y]=a/sw/3}return p};
+  const shift=(a,b)=>{let best=1e9,bs=0;const n=a.length;for(let s=-(n>>1);s<(n>>1);s++){let sum=0,c=0;for(let y=Math.max(0,s);y<Math.min(n,n+s);y++){sum+=Math.abs(a[y]-b[y-s]);c++}if(c<n*0.4)continue;const m=sum/c;if(m<best){best=m;bs=s}}return [best,bs]};
+  const seek=t=>new Promise(ok=>{const to=setTimeout(ok,3000);v.onseeked=()=>{clearTimeout(to);ok()};v.currentTime=t});
+  const out=[];let last=null,acc=1e9,step=1/3,k=0;const total=Math.ceil(dur/step);
+  for(let t=0;t<dur;t+=step){k++;await seek(Math.min(t,dur-0.05));const p=prof();
+    if(last){const [d,s]=shift(last,p);acc+=d>12?shh:Math.abs(s)}last=p;
+    onp&&onp(k,total);if(acc<shh*0.2)continue;acc=0;
+    cx.drawImage(v,0,sy,VW,sh,0,0,W,H);cx.fillStyle='#fff';cx.fillRect(Math.round(W*0.76),0,W,H);
+    const txt=await ocrImage(cv,'動画を読み取り中 '+Math.round(k/total*100)+'%');out.push(...parseTicketText(txt))}
+  URL.revokeObjectURL(v.src);return out}
+function ticketsToTalks(list){const m=new Map();
+  list.forEach(e=>{const mem=canon(e.member);if(!knownName(mem))return;const key=mem+'|'+e.date+'|'+e.part+'|'+e.type;const o=m.get(key);if(!o||e.detail.length>o.detail.length)m.set(key,{...e,member:mem})});
+  return [...m.values()].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>({date:e.date,kind:/オンライン/.test(e.type)?'online':'venue',title:e.type,member:e.member,part:e.part,time:e.time,perk:e.detail,applied:e.won,won:e.won,status:'当選',event:'',appNo:''}))}
 async function readTalkShots(files){const out=[];let i=0;
-  for(const f of files){i++;const t=await ocrImage(f,'読み取り中 '+i+'/'+files.length);const r=parseTalkText(t);
-    r.items.forEach(x=>out.push({...x,event:r.event,appNo:r.appNo,date:guessYear(x.mo)+'-'+String(x.mo).padStart(2,'0')+'-'+String(x.da).padStart(2,'0')}))}
+  const tix=[];
+  for(const f of files){i++;
+    if(/^video/.test(f.type)){tix.push(...await readTicketVideo(f,(k,n)=>{$('#st').textContent='動画を読み取り中 '+Math.round(k/n*100)+'%'}));continue}
+    const t=await ocrImage(f,'読み取り中 '+i+'/'+files.length);const r=parseTalkText(t);
+    r.items.forEach(x=>out.push({...x,event:r.event,appNo:r.appNo,date:guessYear(x.mo)+'-'+String(x.mo).padStart(2,'0')+'-'+String(x.da).padStart(2,'0')}));
+    tix.push(...parseTicketText(t))}
+  out.push(...ticketsToTalks(tix));
   $('#st').textContent='この端末に保存';return out}
-const findTalk=e=>Object.values(S.talks).find(t=>t.date===e.date&&t.member===e.member&&t.part===e.part&&t.kind===e.kind&&(t.perk||'')===(e.perk||''));
+const findTalk=e=>Object.values(S.talks).find(t=>t.date===e.date&&t.member===e.member&&t.part===e.part&&t.kind===e.kind&&(e.title&&t.title?t.title===e.title:(t.perk||'')===(e.perk||'')));
 function reviewTalks(list){
   if(!list.length){toast('お話し会の申し込みを読み取れませんでした');return}
   sheet('<div class="mvhead"><h2 style="margin:0">読み取ったお話し会</h2><button class="xbtn" id="tkX" aria-label="閉じる">×</button></div><p class="mut">'+list.length+'件を読み取りました。確認して保存してください。金額は記録しません。</p>'
-   +list.map((e,i)=>{const ex=findTalk(e);const d=dLabel(e.date);return '<div class="card" style="padding:12px"><label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-tk="'+i+'" checked style="width:22px;height:22px;margin-top:2px"><span><b>'+d.md+'('+d.wd+') '+esc(talkKind(e.kind))+'　'+esc(e.member)+' 第'+e.part+'部</b><br><span class="mut">'+(e.perk?'【'+esc(e.perk)+'】 ':'')+'申込'+e.applied+'枚・'+(e.status==='抽選中'?'抽選中':'当選'+e.won+'枚')+(ex?'・登録済み（更新）':'・新しく追加')+'</span></span></label></div>'}).join('')
+   +list.map((e,i)=>{const ex=findTalk(e);const d=dLabel(e.date);return '<div class="card" style="padding:12px"><label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-tk="'+i+'" checked style="width:22px;height:22px;margin-top:2px"><span><b>'+d.y+'/'+d.md+'('+d.wd+') '+esc(e.title||talkKind(e.kind))+'　'+esc(e.member)+' 第'+e.part+'部</b><br><span class="mut">'+(e.perk?'【'+esc(e.perk)+'】 ':'')+(e.title?e.won+'枚':'申込'+e.applied+'枚・'+(e.status==='抽選中'?'抽選中':'当選'+e.won+'枚'))+(ex?'・登録済み（更新）':'・新しく追加')+'</span></span></label></div>'}).join('')
    +'<div class="row" style="margin-top:10px"><button class="btn" id="tkSave">チェックしたものを保存</button><button class="btn sub" id="tkC">閉じる</button></div>');
   $('#tkX').onclick=closeSheet;$('#tkC').onclick=closeSheet;
   $('#tkSave').onclick=()=>{let c=0;list.forEach((e,i)=>{if(!$('[data-tk="'+i+'"]').checked)return;const ex=findTalk(e);const id=ex?ex.id:'t-'+Date.now().toString(36)+i;
-    S.talks[id]={...(ex||{}),id,date:e.date,kind:e.kind,member:e.member,part:e.part,perk:e.perk,applied:e.applied,won:e.won,status:e.status,event:e.event,appNo:e.appNo};c++});
+    S.talks[id]={...(ex||{}),id,date:e.date,kind:e.kind,member:e.member,part:e.part,perk:e.perk,applied:e.applied,won:e.won,status:e.status,event:e.event||(ex&&ex.event)||'',appNo:e.appNo||(ex&&ex.appNo)||'',title:e.title||(ex&&ex.title)||'',time:e.time||(ex&&ex.time)||''};c++});
     saveTalks();closeSheet();render();toast(c+'件を保存しました')};
 }
 function openTalk(id){const isNew=!id;const t=isNew?{id:'t-'+Date.now().toString(36),date:today(),kind:'online',member:'',part:1,perk:'',applied:1,won:1,status:'当選'}:{...S.talks[id]};
@@ -866,13 +907,13 @@ function talkStats(){const L=Object.values(S.talks);const ap=L.reduce((a,t)=>a+(
   return {ap,wn,done,by}}
 function renderTalks(){const L=Object.values(S.talks);const T=today();const st=talkStats();
   const up=L.filter(t=>talkPast?t.date<T:t.date>=T).sort((a,b)=>talkPast?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
-  const byDay={};up.forEach(t=>{const k=t.date+'|'+t.kind;(byDay[k]=byDay[k]||[]).push(t)});
+  const byDay={};up.forEach(t=>{const k=t.date+'|'+t.kind+'|'+(t.title||'');(byDay[k]=byDay[k]||[]).push(t)});
   const upWon=L.filter(t=>t.date>=T&&t.status==='当選').reduce((a,t)=>a+(t.won||0),0);
   let h='<div class="kpi"><div><b>'+upWon+'枚</b>これからの当選枚数</div><div><b>'+(st.ap?Math.round(st.wn/st.ap*100)+'%':'—')+'</b>当選率（枚数・'+st.wn+'/'+st.ap+'）</div></div>'
    +'<div class="row" style="margin:12px 0 4px"><div class="seg"><button data-tkp="0"'+(talkPast?'':' class="on"')+'>これから</button><button data-tkp="1"'+(talkPast?' class="on"':'')+'>過去</button></div></div>';
-  if(!up.length)h+='<p class="mut">'+(talkPast?'過去のお話し会はまだありません。':'これからのお話し会はありません。「スクショから」でオフィシャルショップの応募詳細を読み込めます。')+'</p>';
-  for(const [k,ts] of Object.entries(byDay)){const [date,kind]=k.split('|');const d=dLabel(date);const mem={};ts.forEach(t=>(mem[t.member]=mem[t.member]||[]).push(t));
-    h+='<article class="card talk"><div class="d">'+d.md+' <small>('+d.wd+')</small><span class="chip tag" style="margin-left:6px">'+talkKind(kind)+'</span></div>'+(ts[0].event?'<p class="mut" style="margin:2px 0 6px;font-size:12px">'+esc(ts[0].event)+'</p>':'')
+  if(!up.length)h+='<p class="mut">'+(talkPast?'過去のお話し会はまだありません。':'これからのお話し会はありません。「スクショから」で、オフィシャルショップの応募詳細のスクショや、電子チケット一覧を録画した動画を読み込めます。')+'</p>';
+  for(const [k,ts] of Object.entries(byDay)){const [date,kind,title]=k.split('|');const d=dLabel(date);const mem={};ts.forEach(t=>(mem[t.member]=mem[t.member]||[]).push(t));
+    h+='<article class="card talk"><div class="d">'+d.md+' <small>('+d.wd+')</small><span class="chip tag" style="margin-left:6px">'+esc(title||talkKind(kind))+'</span></div>'+(ts[0].event?'<p class="mut" style="margin:2px 0 6px;font-size:12px">'+esc(ts[0].event)+'</p>':'')
      +Object.entries(mem).map(([m,a])=>'<div class="tkm"><b class="'+(S.meta.favs.includes(m)?'favn':'')+'">'+esc(m)+'</b><div class="row" style="gap:6px">'+a.sort((x,y)=>x.part-y.part).map(t=>'<button class="tkp st-'+t.status+'" data-tko="'+t.id+'">第'+t.part+'部 <span>'+(t.status==='当選'?t.won+'枚':t.status)+'</span>'+(t.perk?'<small>'+esc(t.perk)+'</small>':'')+((t.pre||t.note)?'<i aria-label="メモあり"></i>':'')+'</button>').join('')+'</div></div>').join('')+'</article>'}
   // メンバーごとの振り返り
   const ms=Object.entries(st.by).sort((a,b)=>b[1].n-a[1].n);
@@ -1434,7 +1475,7 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
   if(months.size||fixed)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
 // ホーム画面のアプリは開き直しても読み込み直さないので、新しい版が出ていたら自動で更新する
-const APP_VER='20261213154828';
+const APP_VER='20261213160616';
 async function checkUpdate(){try{const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER\s*=\s*'(\d+)'/);
   if(m&&m[1]!==APP_VER&&m[1]!=='__APP_VER__'){if(!$('#sheet').classList.contains('on')&&!document.activeElement.matches('input,textarea,select'))location.reload();else{const b=$('#updBar');if(b)b.hidden=false}}}catch(e){}}
 syncRemote();checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncRemote();checkUpdate()}});
