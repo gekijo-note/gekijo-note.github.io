@@ -33,6 +33,7 @@ textarea{min-height:110px;resize:vertical}
 .btn.sub{background:var(--pk2);color:var(--ink)}.btn.sm{min-height:36px;padding:0 13px;font-size:14px}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.tkp.tksel{outline:3px solid #d33;outline-offset:1px;background:#ffe9e9}
 </style>
 </head>
 <body>
@@ -859,7 +860,7 @@ function openTalkPaste(){
   $('#tpX').onclick=closeSheet;$('#tpC').onclick=closeSheet;
   $('#tpGo').onclick=()=>{const t=$('#tpT').value;let list=parsePastedTickets(t);
     if(!list.length){const r=parseTalkText(t);list=r.items.map(x=>({...x,event:r.event,appNo:r.appNo,date:guessYear(x.mo)+'-'+String(x.mo).padStart(2,'0')+'-'+String(x.da).padStart(2,'0')}));if(!list.length)list=ticketsToTalks(parseTicketText(t))}
-    closeSheet();reviewTalks(list)}}
+    closeSheet();reviewTalks(list,{replace:true})}}
 // 名前として正しそうか（メンバー表・OG・これまでの出演者にあるか、「◯期」「全員」を含むか）
 const knownName=n=>/期|全員/.test(n)||ROSTER.some(g=>g[1].includes(n))||OG.includes(n)||allMembers().includes(n);
 // 画面録画（電子チケット一覧をスクロールした動画）から、少しずつずらした場面を取り出して読む
@@ -892,15 +893,18 @@ async function readTalkShots(files){const out=[];let i=0;
   out.push(...ticketsToTalks(tix));
   $('#st').textContent='この端末に保存';return out}
 const findTalk=e=>Object.values(S.talks).find(t=>t.date===e.date&&t.member===e.member&&t.part===e.part&&t.kind===e.kind&&(e.title&&t.title?t.title===e.title&&(!e.perk||!t.perk||t.perk===e.perk):(t.perk||'')===(e.perk||'')));
-function reviewTalks(list){
+function reviewTalks(list,opt){opt=opt||{};const days=new Set(list.map(e=>e.date));
   if(!list.length){toast('お話し会の申し込みを読み取れませんでした');return}
   sheet('<div class="mvhead"><h2 style="margin:0">読み取ったお話し会</h2><button class="xbtn" id="tkX" aria-label="閉じる">×</button></div><p class="mut">'+list.length+'件を読み取りました。確認して保存してください。金額は記録しません。</p>'
    +list.map((e,i)=>{const ex=findTalk(e);const d=dLabel(e.date);return '<div class="card" style="padding:12px"><label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-tk="'+i+'" checked style="width:22px;height:22px;margin-top:2px"><span><b>'+d.y+'/'+d.md+'('+d.wd+') '+esc(e.title||talkKind(e.kind))+'　'+esc(e.member)+' 第'+e.part+'部</b><br><span class="mut">'+(e.perk?'【'+esc(e.perk)+'】 ':'')+(e.title?e.won+'枚':'申込'+e.applied+'枚・'+(e.status==='抽選中'?'抽選中':'当選'+e.won+'枚'))+(ex?'・登録済み（更新）':'・新しく追加')+'</span></span></label></div>'}).join('')
-   +'<div class="row" style="margin-top:10px"><button class="btn" id="tkSave">チェックしたものを保存</button><button class="btn sub" id="tkC">閉じる</button></div>');
+   +(opt.replace?'<label class="row" style="gap:10px;margin:10px 0"><input type="checkbox" id="tkRep" checked style="width:22px;height:22px"><span>同じ日の会場の記録は、これに置き換える（前に読み取った分の重複を消します。メモは引き継ぎます）</span></label>':'')+'<div class="row" style="margin-top:10px"><button class="btn" id="tkSave">チェックしたものを保存</button><button class="btn sub" id="tkC">閉じる</button></div>');
   $('#tkX').onclick=closeSheet;$('#tkC').onclick=closeSheet;
-  $('#tkSave').onclick=()=>{let c=0;list.forEach((e,i)=>{if(!$('[data-tk="'+i+'"]').checked)return;const ex=findTalk(e);const id=ex?ex.id:'t-'+Date.now().toString(36)+i;
-    S.talks[id]={...(ex||{}),id,date:e.date,kind:e.kind,member:e.member,part:e.part,perk:e.perk,applied:e.applied,won:e.won,status:e.status,event:e.event||(ex&&ex.event)||'',appNo:e.appNo||(ex&&ex.appNo)||'',title:e.title||(ex&&ex.title)||'',time:e.time||(ex&&ex.time)||''};c++});
-    saveTalks();closeSheet();render();toast(c+'件を保存しました')};
+  $('#tkSave').onclick=()=>{let c=0,del=0;const memo={};
+    if(opt.replace&&$('#tkRep').checked){Object.values(S.talks).forEach(t=>{if(t.kind!=='venue'||!days.has(t.date))return;const k=t.member+'|'+t.date+'|'+t.part;
+      if(t.pre||t.note||t.reaction){const o=memo[k]||(memo[k]={});['pre','note','reaction'].forEach(f=>{if(t[f])o[f]=o[f]?o[f]+'\n'+t[f]:t[f]})}delete S.talks[t.id];del++})}
+    list.forEach((e,i)=>{if(!$('[data-tk="'+i+'"]').checked)return;const ex=findTalk(e);const mk=e.member+'|'+e.date+'|'+e.part;const id=ex?ex.id:'t-'+Date.now().toString(36)+i;
+    S.talks[id]={...(ex||{}),id,date:e.date,kind:e.kind,member:e.member,part:e.part,perk:e.perk,applied:e.applied,won:e.won,status:e.status,event:e.event||(ex&&ex.event)||'',appNo:e.appNo||(ex&&ex.appNo)||'',title:e.title||(ex&&ex.title)||'',time:e.time||(ex&&ex.time)||''};if(memo[mk]){Object.assign(S.talks[id],memo[mk]);delete memo[mk]}c++});
+    saveTalks();closeSheet();render();toast(c+'件を保存しました'+(del?'（前の'+del+'件と置き換え）':''))};
 }
 function openTalk(id){const isNew=!id;const t=isNew?{id:'t-'+Date.now().toString(36),date:today(),kind:'online',member:'',part:1,perk:'',applied:1,won:1,status:'当選'}:{...S.talks[id]};
   sheet('<div class="mvhead"><h2 style="margin:0">'+(isNew?'お話し会を追加':esc(t.member)+' 第'+t.part+'部')+'</h2><button class="xbtn" id="toX" aria-label="閉じる">×</button></div>'
@@ -922,23 +926,28 @@ function talkStats(){const L=Object.values(S.talks);const ap=L.reduce((a,t)=>a+(
   const done=L.filter(t=>t.status==='当選'&&t.date<=today());const by={};
   done.forEach(t=>{const b=by[t.member]=by[t.member]||{n:0,days:new Set(),last:'',notes:[]};b.n+=t.won||0;b.days.add(t.date);if(t.date>b.last)b.last=t.date;if(t.note||t.reaction)b.notes.push(t)});
   return {ap,wn,done,by}}
+let talkSel=null;
 function renderTalks(){const L=Object.values(S.talks);const T=today();const st=talkStats();
   const up=L.filter(t=>talkPast?t.date<T:t.date>=T).sort((a,b)=>talkPast?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
   const byDay={};up.forEach(t=>{const k=t.date+'|'+t.kind+'|'+(t.title||'');(byDay[k]=byDay[k]||[]).push(t)});
   const upWon=L.filter(t=>t.date>=T&&t.status==='当選').reduce((a,t)=>a+(t.won||0),0);
   let h='<div class="kpi"><div><b>'+upWon+'枚</b>これからの当選枚数</div><div><b>'+(st.ap?Math.round(st.wn/st.ap*100)+'%':'—')+'</b>当選率（枚数・'+st.wn+'/'+st.ap+'）</div></div>'
-   +'<div class="row" style="margin:12px 0 4px"><div class="seg"><button data-tkp="0"'+(talkPast?'':' class="on"')+'>これから</button><button data-tkp="1"'+(talkPast?' class="on"':'')+'>過去</button></div></div>';
+   +'<div class="row" style="margin:12px 0 4px"><div class="seg"><button data-tkp="0"'+(talkPast?'':' class="on"')+'>これから</button><button data-tkp="1"'+(talkPast?' class="on"':'')+'>過去</button></div>'+(up.length?'<button class="btn sub" id="tkSel" style="margin-left:auto">'+(talkSel?'選ぶのをやめる':'まとめて消す')+'</button>':'')+'</div>'
+   +(talkSel?'<div class="card" style="position:sticky;top:8px;z-index:5;padding:10px 12px"><div class="row" style="justify-content:space-between;align-items:center"><span>消す回をタップ（<b>'+talkSel.size+'</b>件）</span><div class="row" style="gap:6px"><button class="btn sub" id="tkAll">表示中を全部</button><button class="btn" id="tkDel"'+(talkSel.size?'':' disabled')+' style="background:#d33">削除</button></div></div></div>':'');
   if(!up.length)h+='<p class="mut">'+(talkPast?'過去のお話し会はまだありません。':'これからのお話し会はありません。「貼り付け」で電子チケット一覧のコピーを、「スクショ・動画」で応募詳細のスクショや一覧の録画を読み込めます。')+'</p>';
   for(const [k,ts] of Object.entries(byDay)){const [date,kind,title]=k.split('|');const d=dLabel(date);const mem={};ts.forEach(t=>(mem[t.member]=mem[t.member]||[]).push(t));
     h+='<article class="card talk"><div class="d">'+d.md+' <small>('+d.wd+')</small><span class="chip tag" style="margin-left:6px">'+esc(title||talkKind(kind))+'</span></div>'+(ts[0].event?'<p class="mut" style="margin:2px 0 6px;font-size:12px">'+esc(ts[0].event)+'</p>':'')
-     +Object.entries(mem).map(([m,a])=>'<div class="tkm"><b class="'+(S.meta.favs.includes(m)?'favn':'')+'">'+esc(m)+'</b><div class="row" style="gap:6px">'+a.sort((x,y)=>x.part-y.part).map(t=>'<button class="tkp st-'+t.status+'" data-tko="'+t.id+'">第'+t.part+'部 <span>'+(t.status==='当選'?t.won+'枚':t.status)+'</span>'+(t.perk?'<small>'+esc(t.perk)+'</small>':'')+((t.pre||t.note)?'<i aria-label="メモあり"></i>':'')+'</button>').join('')+'</div></div>').join('')+'</article>'}
+     +Object.entries(mem).map(([m,a])=>'<div class="tkm"><b class="'+(S.meta.favs.includes(m)?'favn':'')+'">'+esc(m)+'</b><div class="row" style="gap:6px">'+a.sort((x,y)=>x.part-y.part).map(t=>'<button class="tkp st-'+t.status+(talkSel&&talkSel.has(t.id)?' tksel':'')+'" data-tko="'+t.id+'">第'+t.part+'部 <span>'+(t.status==='当選'?t.won+'枚':t.status)+'</span>'+(t.perk?'<small>'+esc(t.perk)+'</small>':'')+((t.pre||t.note)?'<i aria-label="メモあり"></i>':'')+'</button>').join('')+'</div></div>').join('')+'</article>'}
   // メンバーごとの振り返り
   const ms=Object.entries(st.by).sort((a,b)=>b[1].n-a[1].n);
   if(ms.length)h+='<div class="card"><h3>メンバーごとの振り返り</h3>'+ms.map(([m,b])=>{const d=dLabel(b.last);return '<details class="tkr"><summary><b>'+esc(m)+'</b><span class="mut">　'+b.n+'枚・'+b.days.size+'回・前回 '+d.y+'/'+d.md+'</span></summary>'
      +(b.notes.length?b.notes.sort((x,y)=>y.date.localeCompare(x.date)).map(t=>{const d2=dLabel(t.date);return '<div class="tkn"><small class="mut">'+d2.y+'/'+d2.md+' 第'+t.part+'部</small>'+(t.note?'<p>'+esc(t.note)+'</p>':'')+(t.reaction?'<p class="mut">反応：'+esc(t.reaction)+'</p>':'')+'</div>'}).join(''):'<p class="mut">話した内容のメモはまだありません。</p>')+'</details>'}).join('')+'</div>';
   $('#talkBody').innerHTML=h;
-  document.querySelectorAll('[data-tkp]').forEach(b=>b.onclick=()=>{talkPast=b.dataset.tkp==='1';renderTalks()});
-  document.querySelectorAll('[data-tko]').forEach(b=>b.onclick=()=>openTalk(b.dataset.tko));
+  document.querySelectorAll('[data-tkp]').forEach(b=>b.onclick=()=>{talkPast=b.dataset.tkp==='1';talkSel=null;renderTalks()});
+  document.querySelectorAll('[data-tko]').forEach(b=>b.onclick=()=>{const id=b.dataset.tko;if(!talkSel)return openTalk(id);talkSel.has(id)?talkSel.delete(id):talkSel.add(id);renderTalks()});
+  if($('#tkSel'))$('#tkSel').onclick=()=>{talkSel=talkSel?null:new Set();renderTalks()};
+  if(talkSel){$('#tkAll').onclick=()=>{const all=up.every(t=>talkSel.has(t.id));up.forEach(t=>all?talkSel.delete(t.id):talkSel.add(t.id));renderTalks()};
+    let arm=0;$('#tkDel').onclick=e=>{if(!arm){arm=1;e.target.textContent=talkSel.size+'件を本当に消す';return}const n=talkSel.size;talkSel.forEach(id=>delete S.talks[id]);talkSel=null;saveTalks();render();toast(n+'件を削除しました')}}
 }
 /* ---------- 予定 ---------- */
 function allPerfs(){return Object.keys(S.sched).sort().flatMap(d=>S.sched[d])}
@@ -1492,7 +1501,7 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
   if(months.size||fixed)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
 // ホーム画面のアプリは開き直しても読み込み直さないので、新しい版が出ていたら自動で更新する
-const APP_VER='20261213162147';
+const APP_VER='20261213162406';
 async function checkUpdate(){try{const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER\s*=\s*'(\d+)'/);
   if(m&&m[1]!==APP_VER&&m[1]!=='__APP_VER__'){if(!$('#sheet').classList.contains('on')&&!document.activeElement.matches('input,textarea,select'))location.reload();else{const b=$('#updBar');if(b)b.hidden=false}}}catch(e){}}
 syncRemote();checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncRemote();checkUpdate()}});
