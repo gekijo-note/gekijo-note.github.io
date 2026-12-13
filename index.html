@@ -161,7 +161,7 @@ details summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;alig
 .bar span:last-child{text-align:right}
 table.t{border-collapse:collapse;width:100%;font-size:14px}table.t td,table.t th{padding:6px;border-bottom:1px solid var(--line);text-align:left}table.t .n{text-align:right;white-space:nowrap}
 </style>
-<section class="view" id="v-talk"><div class="row" style="justify-content:space-between;margin:4px 0 8px"><h2 style="margin:0">お話し会</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショ・動画<input type="file" id="talkFile" accept="image/*,video/*" multiple hidden></label><button class="btn" id="newTalk">追加</button></div></div><div id="talkBody"></div></section>
+<section class="view" id="v-talk"><div class="row" style="justify-content:space-between;margin:4px 0 8px"><h2 style="margin:0">お話し会</h2><div class="row"><label class="btn sub" style="display:inline-flex;align-items:center">スクショ・動画<input type="file" id="talkFile" accept="image/*,video/*" multiple hidden></label><button class="btn sub" id="talkPaste">貼り付け</button><button class="btn" id="newTalk">追加</button></div></div><div id="talkBody"></div></section>
 <section class="view" id="v-stat"><div class="card"><h3>まとめ画像</h3><p class="mut">統計を1枚の画像にまとめて、保存やSNSへの投稿ができます。</p><div class="row"><select id="shYear" style="width:auto"></select><button class="btn" id="shBtn">画像を作る</button><button class="btn sub" id="shSave" hidden>保存・共有</button></div><div id="shPrev" style="margin-top:10px"></div></div><div id="statBody"></div>
   <div class="card"><h3>データのバックアップ</h3>
     <p class="mut">記録はこの端末のブラウザに保存されています。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておいてください。</p>
@@ -843,6 +843,23 @@ function parseTicketText(raw){
     out.push({date:m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'),part:+m[4],time:m[5]||'',won:+m[6],member:mem,type:(tm?tm[1]:ev).trim(),detail:(tm?tm[2]:'').trim().replace(/展示(?:ホ.?ル)?[\d?]*/,'展示ホール').replace(/ピッグ/g,'ビッグ').replace(/サイ[pP2]$|サイ$/,'サイン')})});
   return out}
 
+// コピーした電子チケット一覧（1項目1行）を読む。同じ部・同じ特典の複数チケットは枚数を合計
+function parsePastedTickets(raw){
+  const L=String(raw).normalize('NFKC').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const KW=/握手会|写真会|お話し会|サイン会|撮影会|ハイタッチ/;const m=new Map();
+  L.forEach((l,i)=>{const d=l.match(/^(20\d\d)-(\d{1,2})-(\d{1,2})$/);if(!d)return;const p=(L[i+1]||'').match(/^(\d+)部$/);if(!p)return;
+    let t='',n=null;for(let k=i+2;k<i+5&&k<L.length;k++){const a=L[k].match(/^(\d{1,2}:\d{2})/),b=L[k].match(/^(\d+)枚$/);if(a)t=a[1];if(b){n=+b[1];break}}
+    if(n==null)return;let j=i-1;while(j>=0&&i-j<8&&!KW.test(L[j]))j--;if(j<1||!KW.test(L[j]))return;
+    const mem=canon(L[j-1].replace(/\s/g,''));if(!knownName(mem))return;
+    const tm=L[j].match(/^(.*?)[(（](.*?)[)）]?$/);const type=(tm?tm[1]:L[j]).trim(),detail=(tm?tm[2]:'').trim();
+    const date=d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0');const key=[mem,date,p[1],type,detail].join('|');const o=m.get(key);
+    if(o){o.won+=n}else m.set(key,{date,part:+p[1],time:t,won:n,member:mem,type,detail})});
+  return [...m.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.part-b.part).map(e=>({date:e.date,kind:/オンライン/.test(e.type)?'online':'venue',title:e.type,member:e.member,part:e.part,time:e.time,perk:e.detail,applied:e.won,won:e.won,status:'当選',event:'',appNo:''}))}
+function openTalkPaste(){
+  sheet('<div class="mvhead"><h2 style="margin:0">テキストを貼り付け</h2><button class="xbtn" id="tpX" aria-label="閉じる">×</button></div><p class="mut">電子チケット一覧や応募詳細の文字をコピーして、ここに貼り付けてください。</p><textarea id="tpT" rows="10" style="width:100%;font-size:16px;box-sizing:border-box"></textarea><div class="row" style="margin-top:10px"><button class="btn" id="tpGo">読み取る</button><button class="btn sub" id="tpC">閉じる</button></div>');
+  $('#tpX').onclick=closeSheet;$('#tpC').onclick=closeSheet;
+  $('#tpGo').onclick=()=>{const t=$('#tpT').value;let list=parsePastedTickets(t);
+    if(!list.length){const r=parseTalkText(t);list=r.items.map(x=>({...x,event:r.event,appNo:r.appNo,date:guessYear(x.mo)+'-'+String(x.mo).padStart(2,'0')+'-'+String(x.da).padStart(2,'0')}));if(!list.length)list=ticketsToTalks(parseTicketText(t))}
+    closeSheet();reviewTalks(list)}}
 // 名前として正しそうか（メンバー表・OG・これまでの出演者にあるか、「◯期」「全員」を含むか）
 const knownName=n=>/期|全員/.test(n)||ROSTER.some(g=>g[1].includes(n))||OG.includes(n)||allMembers().includes(n);
 // 画面録画（電子チケット一覧をスクロールした動画）から、少しずつずらした場面を取り出して読む
@@ -874,7 +891,7 @@ async function readTalkShots(files){const out=[];let i=0;
     tix.push(...parseTicketText(t))}
   out.push(...ticketsToTalks(tix));
   $('#st').textContent='この端末に保存';return out}
-const findTalk=e=>Object.values(S.talks).find(t=>t.date===e.date&&t.member===e.member&&t.part===e.part&&t.kind===e.kind&&(e.title&&t.title?t.title===e.title:(t.perk||'')===(e.perk||'')));
+const findTalk=e=>Object.values(S.talks).find(t=>t.date===e.date&&t.member===e.member&&t.part===e.part&&t.kind===e.kind&&(e.title&&t.title?t.title===e.title&&(!e.perk||!t.perk||t.perk===e.perk):(t.perk||'')===(e.perk||'')));
 function reviewTalks(list){
   if(!list.length){toast('お話し会の申し込みを読み取れませんでした');return}
   sheet('<div class="mvhead"><h2 style="margin:0">読み取ったお話し会</h2><button class="xbtn" id="tkX" aria-label="閉じる">×</button></div><p class="mut">'+list.length+'件を読み取りました。確認して保存してください。金額は記録しません。</p>'
@@ -911,7 +928,7 @@ function renderTalks(){const L=Object.values(S.talks);const T=today();const st=t
   const upWon=L.filter(t=>t.date>=T&&t.status==='当選').reduce((a,t)=>a+(t.won||0),0);
   let h='<div class="kpi"><div><b>'+upWon+'枚</b>これからの当選枚数</div><div><b>'+(st.ap?Math.round(st.wn/st.ap*100)+'%':'—')+'</b>当選率（枚数・'+st.wn+'/'+st.ap+'）</div></div>'
    +'<div class="row" style="margin:12px 0 4px"><div class="seg"><button data-tkp="0"'+(talkPast?'':' class="on"')+'>これから</button><button data-tkp="1"'+(talkPast?' class="on"':'')+'>過去</button></div></div>';
-  if(!up.length)h+='<p class="mut">'+(talkPast?'過去のお話し会はまだありません。':'これからのお話し会はありません。「スクショから」で、オフィシャルショップの応募詳細のスクショや、電子チケット一覧を録画した動画を読み込めます。')+'</p>';
+  if(!up.length)h+='<p class="mut">'+(talkPast?'過去のお話し会はまだありません。':'これからのお話し会はありません。「貼り付け」で電子チケット一覧のコピーを、「スクショ・動画」で応募詳細のスクショや一覧の録画を読み込めます。')+'</p>';
   for(const [k,ts] of Object.entries(byDay)){const [date,kind,title]=k.split('|');const d=dLabel(date);const mem={};ts.forEach(t=>(mem[t.member]=mem[t.member]||[]).push(t));
     h+='<article class="card talk"><div class="d">'+d.md+' <small>('+d.wd+')</small><span class="chip tag" style="margin-left:6px">'+esc(title||talkKind(kind))+'</span></div>'+(ts[0].event?'<p class="mut" style="margin:2px 0 6px;font-size:12px">'+esc(ts[0].event)+'</p>':'')
      +Object.entries(mem).map(([m,a])=>'<div class="tkm"><b class="'+(S.meta.favs.includes(m)?'favn':'')+'">'+esc(m)+'</b><div class="row" style="gap:6px">'+a.sort((x,y)=>x.part-y.part).map(t=>'<button class="tkp st-'+t.status+'" data-tko="'+t.id+'">第'+t.part+'部 <span>'+(t.status==='当選'?t.won+'枚':t.status)+'</span>'+(t.perk?'<small>'+esc(t.perk)+'</small>':'')+((t.pre||t.note)?'<i aria-label="メモあり"></i>':'')+'</button>').join('')+'</div></div>').join('')+'</article>'}
@@ -1164,7 +1181,7 @@ function openApp(id,perfId){
   };
 }
 $('#newApp').onclick=()=>openApp(null);
-$('#newTalk').onclick=()=>openTalk(null);
+$('#newTalk').onclick=()=>openTalk(null);$('#talkPaste').onclick=openTalkPaste;
 $('#talkFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;try{reviewTalks(await readTalkShots(files))}catch(err){console.error(err);$('#st').textContent='この端末に保存';toast('読み取りに失敗しました。通信状況を確認してください')}};
 
 /* ---------- 応募履歴のスクショ読み取り（ZAIKOの抽選応募履歴など） ---------- */
@@ -1475,7 +1492,7 @@ async function syncRemote(){try{const r=await fetch('data/schedule.json?t='+Date
   if(months.size||fixed)render();if(j.updated)$('#st').textContent='予定 '+new Date(j.updated).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 更新';
 }catch(e){}}
 // ホーム画面のアプリは開き直しても読み込み直さないので、新しい版が出ていたら自動で更新する
-const APP_VER='20261213160616';
+const APP_VER='20261213162147';
 async function checkUpdate(){try{const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_VER\s*=\s*'(\d+)'/);
   if(m&&m[1]!==APP_VER&&m[1]!=='__APP_VER__'){if(!$('#sheet').classList.contains('on')&&!document.activeElement.matches('input,textarea,select'))location.reload();else{const b=$('#updBar');if(b)b.hidden=false}}}catch(e){}}
 syncRemote();checkUpdate();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncRemote();checkUpdate()}});
